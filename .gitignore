@@ -5,3 +5,11 @@ dist/
 dist-gh/
 media-src/
 *.log
+.venv/
+.env*
+__pycache__/
+*.sqlite3*
+staticfiles/
+uploads/
+static/js/
+.test-output/

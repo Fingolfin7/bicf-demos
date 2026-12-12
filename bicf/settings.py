@@ -1,0 +1,85 @@
+import os
+from pathlib import Path
+
+import dj_database_url
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+STAGING = bool(os.getenv("RENDER")) or os.getenv("BICF_STAGING") == "1"
+DEBUG = not STAGING and os.getenv("DEBUG", "1") == "1"
+SECRET_KEY = os.environ["SECRET_KEY"] if STAGING else os.getenv("SECRET_KEY", "local-development-only")
+HOST = os.getenv("RENDER_EXTERNAL_HOSTNAME", "localhost")
+SITE_URL = "https://" + HOST if STAGING else "http://localhost:8000"
+ALLOWED_HOSTS = [HOST] if STAGING else ["localhost", "127.0.0.1", "testserver"]
+WAGTAILADMIN_BASE_URL = SITE_URL
+WAGTAIL_SITE_NAME = "BICF"
+LOGIN_URL = "/staff/login/"
+LOGIN_REDIRECT_URL = "/"
+EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
+BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
+INSTALLED_APPS = [
+    "wagtail.contrib.settings", "wagtail.contrib.redirects", "wagtail.embeds",
+    "wagtail.sites", "wagtail.users", "wagtail.snippets", "wagtail.documents",
+    "wagtail.images", "wagtail.search", "wagtail.admin", "wagtail",
+    "modelcluster", "taggit", "django_filters",
+    "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
+    "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
+]
+MIDDLEWARE = [
+    "bicf.gate.headers",
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "bicf.gate.restrict",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "wagtail.contrib.redirects.middleware.RedirectMiddleware",
+]
+ROOT_URLCONF = "bicf.urls"
+TEMPLATES = [{
+    "BACKEND": "django.template.backends.django.DjangoTemplates",
+    "DIRS": [BASE_DIR / "templates"],
+    "APP_DIRS": True,
+    "OPTIONS": {"context_processors": [
+        "django.template.context_processors.request",
+        "django.contrib.auth.context_processors.auth",
+        "django.contrib.messages.context_processors.messages",
+        "wagtail.contrib.settings.context_processors.settings",
+    ]},
+}]
+WSGI_APPLICATION = "bicf.wsgi.application"
+if STAGING and not os.getenv("DATABASE_URL"):
+    raise RuntimeError("Staging requires PostgreSQL")
+DATABASES = {"default": dj_database_url.config(
+    default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=60, conn_health_checks=True,
+)}
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + validator}
+    for validator in ("UserAttributeSimilarityValidator", "MinimumLengthValidator",
+                      "CommonPasswordValidator", "NumericPasswordValidator")
+]
+LANGUAGE_CODE = "en-gb"
+TIME_ZONE = "Europe/Prague"
+USE_I18N = USE_TZ = True
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+MEDIA_URL = "/uploads/"
+MEDIA_ROOT = BASE_DIR / "uploads"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+X_FRAME_OPTIONS = "SAMEORIGIN"
+SECURE_REFERRER_POLICY = "no-referrer"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = STAGING
+SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
+if STAGING:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 3600
+    LOGGING = {
+        "version": 1, "disable_existing_loggers": False,
+        "handlers": {"stderr": {"class": "logging.StreamHandler", "formatter": "safe"}},
+        "formatters": {"safe": {"()": "bicf.gate.SafeFormatter"}},
+        "loggers": {"django": {"handlers": ["stderr"], "level": "WARNING", "propagate": False}},
+    }

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private preview · BICF</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#182a42;font:1rem/1.5 system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(90vw,26rem);padding:2rem 0;border-top:6px solid #018cdd}h1{font-size:2.5rem;line-height:1.04;letter-spacing:-.05em}
+input,button{display:block;width:100%;font:inherit;padding:.75rem;border:1px solid #8593a2;border-radius:4px}button{background:#182a42;color:white;cursor:pointer}
+</style></head>
+<body><main><strong>BICF &nbsp; / &nbsp; BRNO</strong><h1>Private preview</h1>
+<p>Sign in to review the church website. Use fictional details for event signups.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button>Sign in</button></form></main></body></html>
