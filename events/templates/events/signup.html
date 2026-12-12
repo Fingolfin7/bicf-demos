@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Sign up: {{ event.title }}{% endblock %}
+
+{% block content %}
+<section class="signup">
+  <header class="signup__header">
+    {% if event.is_sample %}<p class="badge badge--sample">Sample event – not a real registration</p>{% endif %}
+    <h1>{{ event.title }}</h1>
+    <p class="signup__when">
+      <time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time>
+      {% if event.location %}<br>{{ event.location }}{% endif %}
+    </p>
+    {% if event.intro %}<p>{{ event.intro }}</p>{% elif event.summary %}<p>{{ event.summary }}</p>{% endif %}
+    <p class="signup__calendar">
+      <a href="{% url 'events:calendar' event.slug %}">Add to calendar (.ics)</a> ·
+      <a href="{{ google_calendar_url }}" rel="noopener" target="_blank">Google Calendar</a>
+    </p>
+  </header>
+
+  {% if event.is_canceled %}
+    <p class="notice notice--error" role="alert">This event has been canceled.</p>
+  {% elif not is_open %}
+    <p class="notice" role="status">Registration for this event is closed.</p>
+    <ul class="signup__slots">
+      {% for s in slots %}<li>{{ s.label }}{% if s.note %} – {{ s.note }}{% endif %}</li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="notice notice--offline" data-requires-connection>
+      Registering needs an internet connection. If you are offline, your registration will not be sent.
+    </p>
+    {% if error %}<p class="notice notice--error" role="alert">{{ error }}</p>{% endif %}
+    {% if form.non_field_errors %}<div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+    <form method="post" class="signup__form" novalidate>
+      {% csrf_token %}
+      {{ form.submission_key }}
+
+      <fieldset class="signup__options">
+        <legend>{{ form.slot.label }}</legend>
+        {% if form.slot.errors %}<div class="field-error" role="alert">{{ form.slot.errors }}</div>{% endif %}
+        {% for radio in form.slot %}
+          <div class="signup__option">
+            {{ radio.tag }}
+            <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+          </div>
+        {% endfor %}
+        {% for s in slots %}{% if s.note %}<p class="signup__note"><strong>{{ s.label }}:</strong> {{ s.note }}</p>{% endif %}{% endfor %}
+        <p class="hint">If an option is full you'll join its waitlist. We'll email you if a place opens up.</p>
+      </fieldset>
+
+      {% for field in form %}
+        {% if field.name in "name email phone notes" %}
+          <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endif %}
+      {% endfor %}
+
+      <div class="field field--checkbox">
+        {{ form.consent }}
+        <label for="{{ form.consent.id_for_label }}">{{ form.consent.label }}</label>
+        {% if form.consent.errors %}<div class="field-error" role="alert">{{ form.consent.errors }}</div>{% endif %}
+      </div>
+
+      <div class="visually-hidden" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+        <label for="{{ form.website.id_for_label }}">Leave this empty</label>{{ form.website }}
+      </div>
+
+      <button type="submit" class="button">Sign up</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

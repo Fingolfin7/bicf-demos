@@ -1,0 +1,5 @@
+{% autoescape off %}Event: {{ event.title }}
+Option: {{ slot.label }}
+When: {{ when }}{% if event.location %}
+Where: {{ event.location }}{% endif %}
+Details: {{ event_url }}{% endautoescape %}

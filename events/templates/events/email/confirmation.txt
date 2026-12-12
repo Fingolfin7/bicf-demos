@@ -1,0 +1,9 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+You're registered. Your place is confirmed.
+
+{% include "events/email/_details.txt" %}
+Add to your calendar:
+{{ calendar_url }}
+Google Calendar: {{ google_calendar_url }}
+{% include "events/email/_footer.txt" %}{% endautoescape %}

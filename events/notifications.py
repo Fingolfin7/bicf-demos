@@ -56,6 +56,7 @@ class SinkBackend:
 
     def send(self, message):
         SinkBackend.outbox.append(message)
+        del SinkBackend.outbox[:-200]  # bounded; this is a development aid only
         logger.info("Email sink: kept %r (%s) without sending", message.subject, message.tag)
         return f"sink-{len(SinkBackend.outbox)}"
 

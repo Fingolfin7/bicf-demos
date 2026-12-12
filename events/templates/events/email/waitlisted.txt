@@ -1,0 +1,8 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+This option is full, so you're on the waitlist. You do not have a place yet.
+
+If someone cancels, we'll email you in waitlist order and you'll have a limited time to accept.
+
+{% include "events/email/_details.txt" %}
+{% include "events/email/_footer.txt" %}{% endautoescape %}

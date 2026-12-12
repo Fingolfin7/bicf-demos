@@ -1,0 +1,6 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+We're sorry: {{ event.title }} has been canceled. You don't need to do anything.
+
+{% include "events/email/_details.txt" %}
+Brno International Christian Fellowship{% endautoescape %}

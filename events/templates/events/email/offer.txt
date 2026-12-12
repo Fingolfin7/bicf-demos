@@ -1,0 +1,10 @@
+{% autoescape off %}{% load tz %}Hi {{ registration.name }},
+
+Good news: a place has opened up for you.
+
+{% include "events/email/_details.txt" %}
+Accept your place here:
+{{ offer_url }}
+{% if offer_expires %}
+Please accept by {% timezone "Europe/Prague" %}{{ offer_expires|date:"l j F, H:i" }}{% endtimezone %} (Prague time). After that the place goes to the next person on the waitlist.
+{% endif %}{% include "events/email/_footer.txt" %}{% endautoescape %}

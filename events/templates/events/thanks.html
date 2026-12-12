@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}{% if registration.status == "waitlisted" %}On the waitlist{% else %}Registered{% endif %}: {{ event.title }}{% endblock %}
+
+{% block content %}
+<section class="signup signup--result">
+  {% if event.is_sample %}<p class="badge badge--sample">Sample event – not a real registration</p>{% endif %}
+  {% if duplicate %}<p class="notice" role="status">You had already signed up with these details, so we kept your original registration.</p>{% endif %}
+
+  {% if registration.status == "confirmed" %}
+    <h1>You're registered</h1>
+    <p>Your place for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong> is confirmed.</p>
+    <p>We're sending a confirmation email with the details and a link to cancel if your plans change. If it doesn't arrive, check your spam folder.</p>
+  {% elif registration.status == "waitlisted" %}
+    <h1>You're on the waitlist</h1>
+    <p><strong>{{ registration.slot.label }}</strong> is full at the moment, so you have <strong>not</strong> got a place yet.</p>
+    <p>If someone cancels, we'll email you in waitlist order. You'll then have a limited time to accept the place.</p>
+  {% elif registration.status == "offered" %}
+    <h1>A place is waiting for you</h1>
+    <p>Check your email to accept your place for <strong>{{ registration.slot.label }}</strong>.</p>
+  {% else %}
+    <h1>This registration is no longer active</h1>
+    <p>Status: {{ registration.get_status_display }}.</p>
+  {% endif %}
+
+  <p><time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time>{% if event.location %}, {{ event.location }}{% endif %}</p>
+  <p><a href="{% url 'events:calendar' event.slug %}">Add to calendar (.ics)</a> · <a href="{{ google_calendar_url }}" rel="noopener" target="_blank">Google Calendar</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Cancel registration: {{ event.title }}{% endblock %}
+
+{% block content %}
+<section class="signup signup--result">
+  {% if done %}
+    <h1>Your registration is canceled</h1>
+    <p>You're no longer signed up for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong>. We've emailed you a confirmation.</p>
+    <p><a href="{% url 'events:signup' event.slug %}">Sign up again</a></p>
+  {% elif registration.is_active %}
+    <h1>Cancel your registration?</h1>
+    <p><strong>{{ event.title }}</strong> – {{ registration.slot.label }} ({{ registration.get_status_display|lower }})</p>
+    <p><time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time></p>
+    <p>{% if registration.status == "waitlisted" %}You'll be removed from the waitlist.{% else %}Your place will be released to someone else.{% endif %} This can't be undone.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="button">Yes, cancel my registration</button>
+    </form>
+    <p><a href="{% url 'events:signup' event.slug %}">Keep my registration</a></p>
+  {% else %}
+    <h1>Nothing to cancel</h1>
+    <p>This registration for <strong>{{ event.title }}</strong> is already {{ registration.get_status_display|lower }}.</p>
+  {% endif %}
+</section>
+{% endblock %}

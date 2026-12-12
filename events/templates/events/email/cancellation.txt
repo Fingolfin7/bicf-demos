@@ -1,0 +1,9 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+Your registration has been canceled.
+
+{% include "events/email/_details.txt" %}
+Changed your mind? Sign up again here, if places are available:
+{{ event_url }}
+
+Brno International Christian Fellowship{% endautoescape %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Your offered place: {{ event.title }}{% endblock %}
+
+{% block content %}
+<section class="signup signup--result">
+  {% if accepted or registration.status == "confirmed" %}
+    <h1>Your place is confirmed</h1>
+    <p>You're registered for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong>. We've emailed you the details.</p>
+  {% elif registration.status == "offered" and not expired %}
+    <h1>A place is available</h1>
+    <p><strong>{{ event.title }}</strong> – {{ registration.slot.label }}</p>
+    <p><time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time></p>
+    {% if offer_expires %}<p>Please accept by <strong>{% load tz %}{% timezone "Europe/Prague" %}{{ offer_expires|date:"l j F, H:i" }}{% endtimezone %}</strong> (Prague time), otherwise the place goes to the next person.</p>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="button">Accept my place</button>
+    </form>
+    <p><a href="{% url 'events:cancel' cancel_token %}">I can't come – release the place</a></p>
+  {% else %}
+    <h1>This offer is no longer available</h1>
+    <p>The offered place for <strong>{{ event.title }}</strong> has expired or was released. Your registration status: {{ registration.get_status_display|lower }}.</p>
+    <p><a href="{% url 'events:signup' event.slug %}">See current availability</a></p>
+  {% endif %}
+</section>
+{% endblock %}

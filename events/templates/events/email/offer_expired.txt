@@ -1,0 +1,9 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+The place we offered you was not accepted in time, so it has gone to the next person on the waitlist.
+
+{% include "events/email/_details.txt" %}
+You can still check availability and sign up again here:
+{{ event_url }}
+
+Brno International Christian Fellowship{% endautoescape %}

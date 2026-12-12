@@ -1,0 +1,6 @@
+{% autoescape off %}
+Can't come any more? Cancel here (you'll be asked to confirm):
+{{ cancel_url }}
+
+Brno International Christian Fellowship{% if event.is_sample %}
+This is a sample event used for testing.{% endif %}{% endautoescape %}

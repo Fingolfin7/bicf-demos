@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load tz %}
+
+{% block title %}Event registrations{% endblock %}
+
+{% block content %}
+<section class="organizer">
+  <h1>Event registrations</h1>
+  {% if failed %}
+    <p class="notice notice--error" role="alert">{{ failed }} email{{ failed|pluralize }} failed to send. Open an event to see which, or retry them in the admin under Notifications.</p>
+  {% endif %}
+  <table class="organizer__table">
+    <thead><tr><th scope="col">Event</th><th scope="col">Date (Prague)</th><th scope="col">Confirmed</th><th scope="col">Waitlist / offered</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% timezone "Europe/Prague" %}
+    {% for e in events %}
+      <tr>
+        <td><a href="{% url 'events:organizer_event' e.slug %}">{{ e.title }}</a>{% if e.is_sample %} <small>(sample)</small>{% endif %}</td>
+        <td>{{ e.starts_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ e.confirmed }}</td>
+        <td>{{ e.waiting }}</td>
+        <td>{{ e.get_status_display }}{% if not e.is_published %} (unpublished){% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5">No events yet.</td></tr>
+    {% endfor %}
+    {% endtimezone %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

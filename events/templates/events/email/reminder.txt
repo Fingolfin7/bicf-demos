@@ -1,0 +1,6 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+A reminder that you're signed up for {{ event.title }}. See you soon!
+
+{% include "events/email/_details.txt" %}
+{% include "events/email/_footer.txt" %}{% endautoescape %}

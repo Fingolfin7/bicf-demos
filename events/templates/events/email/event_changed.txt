@@ -1,0 +1,10 @@
+{% autoescape off %}Hi {{ registration.name }},
+
+The details of {{ event.title }} have changed. Here are the current details:
+
+{% include "events/email/_details.txt" %}
+Your registration status: {{ registration.get_status_display }}.
+
+Updated calendar file:
+{{ calendar_url }}
+{% include "events/email/_footer.txt" %}{% endautoescape %}

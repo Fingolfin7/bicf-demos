@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -70,7 +71,8 @@ def _send_soon(pk):
 
 
 def _lock_slot(slot_id):
-    return Slot.objects.select_for_update().select_related("event").get(pk=slot_id)
+    # Lock only the slot row (not the joined event) to avoid lock-order deadlocks with event edits.
+    return Slot.objects.select_for_update(of=("self",)).select_related("event").get(pk=slot_id)
 
 
 def held_count(slot):
@@ -162,7 +164,7 @@ def register(*, event, slot_key, name, email, submission_key, consent, phone="",
         raise RegistrationError("Please agree to how we use your details.")
     try:
         slot_id = Slot.objects.only("id").get(event=event, key=slot_key, is_active=True).pk
-    except (Slot.DoesNotExist, ValueError):
+    except (Slot.DoesNotExist, ValueError, ValidationError):
         raise RegistrationError("Please choose one of the listed options.")
 
     try:
