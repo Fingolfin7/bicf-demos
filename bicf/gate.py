@@ -1,7 +1,7 @@
 import logging
 
 from django.conf import settings
-from django.contrib.auth.views import redirect_to_login
+
 from django.db import connection
 from django.http import HttpResponse
 
@@ -22,6 +22,8 @@ def headers(get_response):
 
 
 def restrict(get_response):
+    from django.contrib.auth.views import redirect_to_login
+
     def middleware(request):
         if (settings.STAGING and request.path not in {
             "/healthz/", "/robots.txt", "/review/", "/logout/",
@@ -40,3 +42,4 @@ def health(request):
 
 def robots(request):
     return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
+
