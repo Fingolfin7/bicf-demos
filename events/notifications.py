@@ -1,0 +1,302 @@
+"""Outbox delivery: claim, render, send via Brevo (sandbox) or a local sink, retry."""
+
+import base64
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+import requests
+from django.db import transaction
+from django.db.models import F, Q
+from django.template.loader import render_to_string
+from django.utils import timezone
+from django.utils.html import escape, linebreaks, urlize
+from django.utils.module_loading import import_string
+
+from . import conf, ics, tokens
+from .models import Notification, Registration
+
+logger = logging.getLogger(__name__)
+
+N = Notification.Status
+K = Notification.Kind
+R = Registration.Status
+
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+LEASE = timedelta(minutes=5)
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+class TransientSendError(Exception):
+    pass
+
+
+class PermanentSendError(Exception):
+    pass
+
+
+@dataclass
+class Message:
+    to: str
+    subject: str
+    text: str
+    html: str
+    tag: str
+    attachments: list = field(default_factory=list)  # [(filename, bytes)]
+
+
+# ---------------------------------------------------------------- backends
+
+
+class SinkBackend:
+    """Used when Brevo is not configured. Keeps messages in memory; logs no addresses."""
+
+    outbox = []
+
+    def send(self, message):
+        SinkBackend.outbox.append(message)
+        logger.info("Email sink: kept %r (%s) without sending", message.subject, message.tag)
+        return f"sink-{len(SinkBackend.outbox)}"
+
+
+class BrevoBackend:
+    """Brevo transactional API over HTTPS, always in sandbox mode (nothing is delivered)."""
+
+    def __init__(self, api_key, sender_email, sender_name="BICF"):
+        self.api_key = api_key
+        self.sender_email = sender_email
+        self.sender_name = sender_name
+
+    def payload(self, message):
+        data = {
+            "sender": {"email": self.sender_email, "name": self.sender_name},
+            "to": [{"email": message.to}],
+            "subject": message.subject,
+            "textContent": message.text,
+            "htmlContent": message.html,
+            "tags": [message.tag],
+            "headers": {"X-Sib-Sandbox": "drop"},
+        }
+        if message.attachments:
+            data["attachment"] = [
+                {"name": name, "content": base64.b64encode(content).decode("ascii")}
+                for name, content in message.attachments
+            ]
+        return data
+
+    def send(self, message):
+        try:
+            response = requests.post(
+                BREVO_URL,
+                json=self.payload(message),
+                headers={"api-key": self.api_key, "accept": "application/json"},
+                timeout=15,
+            )
+        except requests.RequestException as exc:
+            raise TransientSendError(f"Network error: {type(exc).__name__}") from None
+        if 200 <= response.status_code < 300:
+            try:
+                return str(response.json().get("messageId", ""))[:200]
+            except ValueError:
+                return ""
+        detail = f"Brevo HTTP {response.status_code}: {response.text[:300]}"
+        if response.status_code == 429 or response.status_code >= 500:
+            raise TransientSendError(detail)
+        raise PermanentSendError(detail)
+
+
+def get_backend():
+    path = conf.get("EVENTS_EMAIL_BACKEND")
+    if path:
+        return import_string(path)()
+    key, sender = conf.get("BREVO_API_KEY"), conf.get("BREVO_SENDER_EMAIL")
+    if key and sender:
+        return BrevoBackend(key, sender, conf.get("BREVO_SENDER_NAME", "BICF"))
+    return SinkBackend()
+
+
+# ---------------------------------------------------------------- rendering
+
+SUBJECTS = {
+    K.CONFIRMATION: "You're registered: {title}",
+    K.WAITLISTED: "You're on the waitlist: {title}",
+    K.OFFER: "A place is available: {title}",
+    K.OFFER_EXPIRED: "Your offered place has expired: {title}",
+    K.CANCELLATION: "Registration canceled: {title}",
+    K.REMINDER: "Reminder: {title}",
+    K.EVENT_CHANGED: "Updated details: {title}",
+    K.EVENT_CANCELED: "Canceled: {title}",
+}
+
+
+def still_relevant(n, now):
+    """Decide at send time whether the notice still applies (e.g. no reminders after cancel)."""
+    reg, event = n.registration, n.event
+    if reg is None:
+        return False
+    s = reg.status
+    if n.kind == K.CONFIRMATION:
+        return s == R.CONFIRMED
+    if n.kind == K.WAITLISTED:
+        return s == R.WAITLISTED
+    if n.kind == K.OFFER:
+        return s == R.OFFERED and reg.offer_expires_at and reg.offer_expires_at > now
+    if n.kind == K.OFFER_EXPIRED:
+        return s == R.EXPIRED
+    if n.kind == K.CANCELLATION:
+        return s == R.CANCELED
+    if n.kind == K.REMINDER:
+        return s == R.CONFIRMED and not event.is_canceled and event.starts_at > now
+    if n.kind == K.EVENT_CHANGED:
+        return s in Registration.ACTIVE and not event.is_canceled
+    if n.kind == K.EVENT_CANCELED:
+        return s in Registration.ACTIVE and event.is_canceled
+    return False
+
+
+def _when(event):
+    start = event.local_starts_at
+    day = f"{start.strftime('%A')} {start.day} {start.strftime('%B %Y')}"
+    if event.all_day:
+        text = day
+    else:
+        text = f"{day}, {start.strftime('%H:%M')}"
+        end = event.local_ends_at
+        if end:
+            if end.date() == start.date():
+                text += f"–{end.strftime('%H:%M')}"
+            else:
+                text += f" to {end.strftime('%A')} {end.day} {end.strftime('%B %Y')}, {end.strftime('%H:%M')}"
+        text += " (Prague time)"
+    if event.time_note:
+        text += f" – {event.time_note}"
+    return text
+
+
+def render(n):
+    reg, event = n.registration, n.event
+    base = conf.site_url()
+    context = {
+        "n": n,
+        "event": event,
+        "registration": reg,
+        "slot": reg.slot,
+        "when": _when(event),
+        "event_url": ics.event_url(event),
+        "calendar_url": base + f"/signup/{event.slug}/calendar.ics",
+        "google_calendar_url": ics.google_calendar_url(event),
+        "cancel_url": base + f"/signup/cancel/{tokens.make(reg, tokens.CANCEL)}/",
+        "offer_url": base + f"/signup/offer/{tokens.make(reg, tokens.OFFER)}/",
+        "offer_expires": reg.offer_expires_at.astimezone(conf.local_tz()) if reg.offer_expires_at else None,
+    }
+    text = render_to_string(f"events/email/{n.kind}.txt", context).strip() + "\n"
+    html = (
+        '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">'
+        + urlize(linebreaks(escape(text)))
+        + "</div>"
+    )
+    attachments = []
+    if n.kind in (K.CONFIRMATION, K.EVENT_CHANGED, K.REMINDER, K.EVENT_CANCELED):
+        attachments.append(("event.ics", ics.build_ics(event).encode("utf-8")))
+    return Message(
+        to=n.to_email,
+        subject=SUBJECTS[n.kind].format(title=event.title),
+        text=text,
+        html=html,
+        tag=f"bicf-{n.kind}",
+        attachments=attachments,
+    )
+
+
+# ---------------------------------------------------------------- processing
+
+
+def _redact(text):
+    return _EMAIL_RE.sub("[email]", text or "")[:500]
+
+
+def _claim(limit, ids=None, now=None):
+    now = now or timezone.now()
+    with transaction.atomic():
+        qs = Notification.objects.filter(
+            Q(status=N.PENDING, next_attempt_at__lte=now)
+            | Q(status=N.SENDING, locked_until__lt=now)
+        )
+        if ids is not None:
+            qs = qs.filter(pk__in=ids)
+        claimed = list(
+            qs.select_for_update(skip_locked=True).order_by("next_attempt_at", "id").values_list("pk", flat=True)[:limit]
+        )
+        Notification.objects.filter(pk__in=claimed).update(
+            status=N.SENDING, locked_until=now + LEASE, attempts=F("attempts") + 1
+        )
+    return claimed
+
+
+def backoff(attempts):
+    return timedelta(seconds=min(60 * 2 ** max(attempts - 1, 0), 6 * 3600))
+
+
+def _deliver(pk, backend, now):
+    n = Notification.objects.select_related("event", "registration__slot").get(pk=pk)
+    mine = Notification.objects.filter(pk=pk, status=N.SENDING)
+    if not still_relevant(n, now):
+        mine.update(status=N.SKIPPED, locked_until=None, last_error="No longer applicable")
+        return "skipped"
+    try:
+        message = render(n)
+        provider_id = backend.send(message)
+    except PermanentSendError as exc:
+        mine.update(status=N.FAILED, locked_until=None, last_error=_redact(str(exc)))
+        logger.warning("Notification %s failed permanently", pk)
+        return "failed"
+    except Exception as exc:  # transient or unexpected: retry with backoff
+        error = _redact(str(exc) or type(exc).__name__)
+        if n.attempts >= conf.max_attempts():
+            mine.update(status=N.FAILED, locked_until=None, last_error=error)
+            logger.warning("Notification %s failed after %s attempts", pk, n.attempts)
+            return "failed"
+        mine.update(
+            status=N.PENDING,
+            locked_until=None,
+            next_attempt_at=timezone.now() + backoff(n.attempts),
+            last_error=error,
+        )
+        logger.info("Notification %s will be retried", pk)
+        return "retry"
+    mine.update(
+        status=N.SENT,
+        sent_at=timezone.now(),
+        locked_until=None,
+        provider_message_id=provider_id or "",
+        last_error="",
+    )
+    return "sent"
+
+
+def process_outbox(limit=100, ids=None, now=None, backend=None):
+    now = now or timezone.now()
+    backend = backend or get_backend()
+    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
+    for pk in _claim(limit, ids=ids, now=now):
+        stats[_deliver(pk, backend, now)] += 1
+    return stats
+
+
+def retry(queryset):
+    """Organizer action: resend failed notifications."""
+    return queryset.filter(status=N.FAILED).update(
+        status=N.PENDING, attempts=0, next_attempt_at=timezone.now(), last_error=""
+    )
+
+
+def run_scheduler(now=None):
+    """One scheduler tick: waitlist offers/expiry, reminders, then delivery."""
+    from . import services
+
+    now = now or timezone.now()
+    offers = services.refresh_all_waitlists(now)
+    reminders = services.queue_reminders(now)
+    stats = process_outbox(now=now)
+    return {"offers": offers, "reminders": reminders, **stats}
