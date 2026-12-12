@@ -1,0 +1,84 @@
+"""Shared read-only queries used by pages, blocks and the context processor.
+
+Models are imported inside functions because blocks.py (imported by models.py)
+uses these helpers too.
+"""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from django.apps import apps
+from django.core.exceptions import AppRegistryNotReady
+from django.db import DatabaseError
+from django.utils import timezone
+
+PRAGUE = ZoneInfo("Europe/Prague")
+DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def prague_today():
+    """Today's date in Brno, whatever the server's TIME_ZONE is."""
+    return datetime.now(PRAGUE).date()
+
+
+def upcoming_events(limit=None, parent=None):
+    """Live, public CMS event listings from today onwards, soonest first."""
+    from .models import EventPage
+
+    qs = EventPage.objects.live().public().filter(date__gte=prague_today())
+    if parent is not None:
+        qs = qs.child_of(parent)
+    qs = qs.order_by("date", "pk").select_related("image")
+    return list(qs[:limit] if limit else qs)
+
+
+def sorted_groups(include_sunday=True):
+    """Weekly groups in week order (Monday first), then by time."""
+    from .models import Group
+
+    groups = list(Group.objects.select_related("page", "image"))
+    if not include_sunday:
+        groups = [g for g in groups if g.day != "Sunday"]
+    groups.sort(key=lambda g: (DAY_ORDER.index(g.day) if g.day in DAY_ORDER else 99, g.time, g.sort_order, g.name))
+    return groups
+
+
+def latest_thought():
+    from .models import ThoughtPage
+
+    return ThoughtPage.objects.live().public().order_by("-date", "-pk").select_related("image").first()
+
+
+def _event_model():
+    """The events app's Event model (owned by the events app), if installed."""
+    try:
+        return apps.get_model("events", "Event")
+    except (LookupError, ValueError, AppRegistryNotReady):
+        return None
+
+
+def signup_events(upcoming_only=False):
+    """Registration-enabled events from the events app. Never includes attendee data."""
+    Event = _event_model()
+    if Event is None:
+        return []
+    try:
+        qs = Event.objects.all()
+        if upcoming_only:
+            qs = qs.filter(starts_at__gte=timezone.now())
+        return list(qs.order_by("starts_at").only("slug", "title", "starts_at"))
+    except DatabaseError:
+        return []
+
+
+def signup_choices():
+    """Choices for picking a signup in the editor: (slug, "Title (date)")."""
+    choices = []
+    for event in signup_events():
+        when = event.starts_at.astimezone(PRAGUE).strftime("%d %b %Y") if event.starts_at else ""
+        choices.append((event.slug, f"{event.title} ({when})" if when else event.title))
+    return choices
+
+
+def signup_url(slug):
+    return f"/signup/{slug}/" if slug else ""

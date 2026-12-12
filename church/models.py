@@ -1,0 +1,466 @@
+from django import forms
+from django.contrib.contenttypes.models import ContentType
+from django.db import models
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
+from django.utils.cache import add_never_cache_headers
+from wagtail.admin.forms import WagtailAdminPageForm
+from wagtail.admin.panels import FieldPanel, HelpPanel, MultiFieldPanel
+from wagtail.contrib.settings.models import BaseSiteSetting, register_setting
+from wagtail.fields import StreamField
+from wagtail.images import get_image_model_string
+from wagtail import blocks as wagtail_blocks
+from wagtail.models import Page, Site
+from wagtail.search import index
+
+from . import queries
+from .blocks import ContentStreamBlock, DirectionBlock, FAQBlock, HomeStreamBlock
+from .forms import FORMS
+
+IMAGE_MODEL = get_image_model_string()
+DAYS = [(d, d) for d in queries.DAY_ORDER]
+FORM_SESSION_KEY = "church_form_sent"
+
+
+def settings_for(model, request=None):
+    """A site setting for this request, falling back to the default site, then to unsaved defaults."""
+    site = Site.find_for_request(request) if request is not None else None
+    if site is None:
+        site = Site.objects.filter(is_default_site=True).first()
+    if site is None:
+        return model()
+    return model.for_site(site)
+
+
+def image_field(help_text=""):
+    return models.ForeignKey(IMAGE_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text=help_text)
+
+
+# ---------------------------------------------------------------- settings
+
+DEFAULT_DIRECTIONS = [
+    ("direction", {"step": "Get to the Haškova stop",
+                   "detail": "The stop to look up is Haškova, in Lesná. IDOS will show you the best connection from where you are."}),
+    ("direction", {"step": "Walk up Majdalenky",
+                   "detail": "Take the path in front of the BILLA supermarket, heading north up Majdalenky."}),
+    ("direction", {"step": "Keep straight on to Dusíkova",
+                   "detail": "Follow the path past the Infinit wellness centre until it meets Dusíkova. It's about a five-minute walk."}),
+    ("direction", {"step": "Maják is on your left",
+                   "detail": "It's the yellow building at Dusíkova 5. If you're driving, there's a car park on Dusíkova."}),
+]
+
+
+@register_setting(icon="home")
+class SiteSettings(BaseSiteSetting):
+    """Church details used across the site: header, footer, visit page."""
+
+    name = models.CharField(max_length=120, default="Brno International Christian Fellowship")
+    short_name = models.CharField(max_length=30, default="BICF")
+    tagline = models.CharField(max_length=120, default="Paths that cross in Brno")
+    intro = models.TextField(default="We are an English-speaking church in Brno, made up of people who have come from near and far. We are an open group and invite anyone and everyone to join us.")
+    mission = models.TextField(default="The mission of BICF is to honor God by helping people grow deeper in their spiritual walk, sharing the good news of Jesus Christ, and equipping people to serve the community.")
+    service_day = models.CharField(max_length=20, choices=DAYS, default="Sunday")
+    service_time = models.CharField(max_length=5, default="17:00", help_text="24-hour time, e.g. 17:00")
+    venue = models.CharField(max_length=120, default="Maják Center")
+    address = models.CharField(max_length=200, default="Dusíkova 5, 638 00 Brno")
+    area = models.CharField(max_length=120, default="Brno-Lesná")
+    map_url = models.URLField(max_length=500, default="https://mapy.cz/zakladni?q=Dus%C3%ADkova%205%2C%20Brno")
+    email = models.EmailField(default="we-are@bicf.cz")
+    facebook = models.URLField(max_length=500, blank=True, default="https://www.facebook.com/BrnoInternationalChristianFellowship")
+    directions = StreamField([("direction", DirectionBlock())], blank=True, default=DEFAULT_DIRECTIONS)
+
+    panels = [
+        MultiFieldPanel([FieldPanel("name"), FieldPanel("short_name"), FieldPanel("tagline"), FieldPanel("intro"), FieldPanel("mission")], heading="Who we are"),
+        MultiFieldPanel([FieldPanel("service_day"), FieldPanel("service_time"), FieldPanel("venue"), FieldPanel("address"), FieldPanel("area"), FieldPanel("map_url")], heading="Sunday service"),
+        MultiFieldPanel([FieldPanel("email"), FieldPanel("facebook")], heading="Contact"),
+        FieldPanel("directions", heading="Directions on the visit page"),
+    ]
+
+    class Meta:
+        verbose_name = "Church details"
+
+
+MENU_BLOCKS = [("page", wagtail_blocks.PageChooserBlock(label="Page"))]
+
+
+@register_setting(icon="list-ul")
+class MenuSettings(BaseSiteSetting):
+    """Which pages appear in which menu, in order — all on one screen."""
+
+    join_in = StreamField(MENU_BLOCKS, blank=True, verbose_name="Join in",
+                          help_text="Shown in the menu, the footer and beside pages in this list.")
+    who_we_are = StreamField(MENU_BLOCKS, blank=True, verbose_name="Who we are",
+                             help_text="Shown in the menu, the footer and beside pages in this list.")
+    more = StreamField(MENU_BLOCKS, blank=True, verbose_name="More (top bar)",
+                       help_text="The drop-down at the end of the top bar. It hides itself when empty.")
+
+    panels = [
+        HelpPanel(content="Drag pages to reorder them. Unpublished or deleted pages are left out automatically."),
+        FieldPanel("join_in"),
+        FieldPanel("who_we_are"),
+        FieldPanel("more"),
+    ]
+
+    class Meta:
+        verbose_name = "Menus"
+
+    @staticmethod
+    def pages_in(stream):
+        seen, pages = set(), []
+        for child in stream:
+            page = child.value
+            if page is None or page.pk in seen or not page.live:
+                continue
+            seen.add(page.pk)
+            pages.append(page)
+        return pages
+
+    def section_of(self, page):
+        """'join-in' / 'who-we-are' if the page is in that list."""
+        for key, stream in (("join-in", self.join_in), ("who-we-are", self.who_we_are)):
+            if any(p.pk == page.pk for p in self.pages_in(stream)):
+                return key
+        return None
+
+
+# ---------------------------------------------------------------- snippets
+
+class Group(models.Model):
+    """A weekly group or gathering, listed on the home and This week pages."""
+
+    slug = models.SlugField(max_length=100, unique=True, help_text="A short id, e.g. young-adults. Used by the content import.")
+    name = models.CharField(max_length=120)
+    day = models.CharField(max_length=10, choices=DAYS)
+    time = models.CharField(max_length=40, help_text="e.g. 19:00 or 18:00–20:00 or Time varies")
+    frequency = models.CharField(max_length=60, default="Every week")
+    place = models.CharField(max_length=120)
+    audience = models.CharField(max_length=120)
+    contact = models.CharField(max_length=120, blank=True)
+    description = models.TextField()
+    image = image_field()
+    page = models.ForeignKey(Page, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                             help_text="The page people go to from the list. Leave empty to send them to the schedule or contact page.")
+    sort_order = models.IntegerField(default=50, help_text="Lower numbers come first among groups at the same time.")
+
+    panels = [
+        FieldPanel("name"), FieldPanel("slug"),
+        MultiFieldPanel([FieldPanel("day"), FieldPanel("time"), FieldPanel("frequency"), FieldPanel("place")], heading="When and where"),
+        FieldPanel("audience"), FieldPanel("contact"), FieldPanel("description"), FieldPanel("image"), FieldPanel("page"), FieldPanel("sort_order"),
+    ]
+    search_fields = [index.SearchField("name"), index.AutocompleteField("name")]
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "weekly group"
+
+    def __str__(self):
+        return f"{self.name} ({self.day})"
+
+    def url_or(self, fallback):
+        if self.page_id and self.page and self.page.live and self.page.url:
+            return self.page.url
+        return fallback
+
+
+class ContactMessage(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    name = models.CharField(max_length=200)
+    email = models.EmailField(max_length=254)
+    topic = models.CharField(max_length=100)
+    message = models.TextField()
+    page = models.ForeignKey(Page, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "contact message"
+
+    def __str__(self):
+        return f"{self.topic} — {self.name}"
+
+
+class PrayerRequest(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    request = models.TextField()
+    name = models.CharField(max_length=200, blank=True)
+    email = models.EmailField(max_length=254, blank=True)
+    page = models.ForeignKey(Page, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "prayer request"
+
+    def __str__(self):
+        return f"Prayer request {self.created_at:%d %b %Y %H:%M}" if self.created_at else "Prayer request"
+
+
+class ImportRecord(models.Model):
+    """What import_content created, so repeat imports never overwrite volunteer edits."""
+
+    key = models.CharField(max_length=200, unique=True)
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.BigIntegerField()
+    source_hash = models.CharField(max_length=64)
+    state_hash = models.CharField(max_length=64, blank=True)
+    revision_id = models.BigIntegerField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self):
+        return self.key
+
+    def get_object(self):
+        model = self.content_type.model_class()
+        if model is None:
+            return None
+        if issubclass(model, Page):
+            page = Page.objects.filter(pk=self.object_id).first()
+            return page.specific if page else None
+        return model._default_manager.filter(pk=self.object_id).first()
+
+
+# ---------------------------------------------------------------- pages
+
+class CrossroadsPage(Page):
+    """Shared helpers for every Crossroads page type."""
+
+    class Meta:
+        abstract = True
+
+    @property
+    def meta_description(self):
+        return getattr(self, "summary", "") or ""
+
+    @property
+    def meta_image(self):
+        return getattr(self, "image", None)
+
+
+class HomePage(CrossroadsPage):
+    is_creatable = True
+    body = StreamField(HomeStreamBlock(), blank=True, help_text="Add, remove and drag sections to reorder the home page.")
+
+    content_panels = Page.content_panels + [FieldPanel("body")]
+    parent_page_types = ["wagtailcore.Page"]
+    max_count = 1
+
+    class Meta:
+        verbose_name = "home page"
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        context["has_hero"] = any(block.block_type == "hero" for block in self.body)
+        return context
+
+
+class StandardPage(CrossroadsPage):
+    """A ministry or information page, optionally with the contact form or prayer box."""
+
+    FORM_CHOICES = [("", "No form"), ("contact", "Contact form"), ("prayer", "Prayer box")]
+
+    is_creatable = True
+    summary = models.TextField(blank=True, help_text="One or two sentences under the title, also used by search engines.")
+    image = image_field("The photo beside the title.")
+    body = StreamField(ContentStreamBlock(), blank=True)
+    form = models.CharField(max_length=20, choices=FORM_CHOICES, blank=True, default="",
+                            help_text="Show the contact form or the prayer box under the text.")
+
+    content_panels = Page.content_panels + [FieldPanel("summary"), FieldPanel("image"), FieldPanel("body"), FieldPanel("form")]
+    search_fields = Page.search_fields + [index.SearchField("summary"), index.SearchField("body")]
+    parent_page_types = ["church.HomePage", "church.StandardPage"]
+
+    class Meta:
+        verbose_name = "page"
+
+    def get_form_class(self):
+        return FORMS.get(self.form)
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        menus = settings_for(MenuSettings, request)
+        section = menus.section_of(self)
+        context["section"] = section
+        context["section_label"] = {"join-in": "Join in", "who-we-are": "Who we are"}.get(section, "")
+        context["siblings"] = (MenuSettings.pages_in(menus.join_in if section == "join-in" else menus.who_we_are)
+                               if section else [])
+        return context
+
+    def serve(self, request, *args, **kwargs):
+        form_class = self.get_form_class()
+        if form_class is None:
+            return super().serve(request, *args, **kwargs)
+        sent = False
+        if request.method == "POST" and not getattr(request, "is_preview", False):
+            form = form_class(request.POST)
+            if form.is_valid():
+                form.save(page=self)
+                request.session[FORM_SESSION_KEY] = self.pk
+                return redirect(request.path + "#form")
+        else:
+            sent = request.session.pop(FORM_SESSION_KEY, None) == self.pk
+            form = form_class(initial=form_class.initial_from(request.GET))
+        context = self.get_context(request, *args, **kwargs)
+        context.update(form=form, form_sent=sent)
+        response = TemplateResponse(request, self.get_template(request, *args, **kwargs), context)
+        add_never_cache_headers(response)
+        return response
+
+
+class VisitPage(CrossroadsPage):
+    is_creatable = True
+    lead = models.TextField(blank=True, help_text="Leave empty to describe the service time and place from Church details.")
+    image = image_field()
+    directions_heading = models.CharField(max_length=80, default="Finding Maják")
+    meet_heading = models.CharField(max_length=100, default="Rather not walk in alone?")
+    meet_text = models.TextField(blank=True, default="Tell us when you’re coming and someone will meet you at the Haškova stop and walk over with you.")
+    meet_image = image_field()
+    meet_image_alt = models.CharField(max_length=200, blank=True, default="People singing and smiling together during worship")
+    meet_button = models.CharField(max_length=60, default="Ask someone to meet me")
+    meet_page = models.ForeignKey(Page, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                  help_text="Usually the contact page. The form opens with “Please meet me” chosen.")
+    faq_heading = models.CharField(max_length=80, default="Good questions")
+    faqs = StreamField([("faq", FAQBlock())], blank=True)
+
+    content_panels = Page.content_panels + [
+        FieldPanel("lead"), FieldPanel("image"), FieldPanel("directions_heading"),
+        HelpPanel(content="The directions themselves are in Settings › Church details."),
+        MultiFieldPanel([FieldPanel("meet_heading"), FieldPanel("meet_text"), FieldPanel("meet_image"), FieldPanel("meet_image_alt"),
+                         FieldPanel("meet_button"), FieldPanel("meet_page")], heading="Meet me"),
+        FieldPanel("faq_heading"), FieldPanel("faqs"),
+    ]
+    parent_page_types = ["church.HomePage"]
+    max_count = 1
+
+    class Meta:
+        verbose_name = "visit page"
+
+    @property
+    def meta_description(self):
+        return self.lead
+
+    def meet_url(self):
+        if self.meet_page and self.meet_page.live and self.meet_page.url:
+            return self.meet_page.url + "?topic=meet#form"
+        return ""
+
+
+class WeekPage(CrossroadsPage):
+    is_creatable = True
+    lead = models.TextField(blank=True, default="Sunday is where everyone meets. During the week, paths cross in smaller groups, in homes, online and out on the trails.")
+    groups_heading = models.CharField(max_length=60, default="Every week")
+    events_heading = models.CharField(max_length=60, default="Events")
+    signups_heading = models.CharField(max_length=60, default="Sign-up sheets")
+
+    content_panels = Page.content_panels + [
+        FieldPanel("lead"), FieldPanel("groups_heading"), FieldPanel("events_heading"), FieldPanel("signups_heading"),
+        HelpPanel(content="Groups are edited in Snippets › Weekly groups. Events are the pages under this one. "
+                          "Sign-up sheets come from event registration."),
+    ]
+    parent_page_types = ["church.HomePage"]
+    subpage_types = ["church.EventPage"]
+    max_count = 1
+
+    class Meta:
+        verbose_name = "this week page"
+
+    @property
+    def meta_description(self):
+        return "Weekly groups, upcoming events and sign-up sheets at BICF."
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        context["groups"] = queries.sorted_groups()
+        context["events"] = queries.upcoming_events(parent=self)
+        context["signups"] = queries.signup_events(upcoming_only=True)
+        return context
+
+
+class EventPageForm(WagtailAdminPageForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "signup_slug" in self.fields:
+            current = self.initial.get("signup_slug") or getattr(self.instance, "signup_slug", "")
+            choices = [("", "No sign-up sheet")] + queries.signup_choices()
+            if current and current not in dict(choices):
+                choices.append((current, f"{current} (not found)"))
+            self.fields["signup_slug"] = forms.ChoiceField(
+                choices=choices, required=False, label="Sign-up sheet",
+                help_text="Attach a sign-up sheet set up by the event organizers.")
+
+
+class EventPage(CrossroadsPage):
+    """A public event listing. Registration itself lives at /signup/<slug>/."""
+
+    is_creatable = True
+    date = models.DateField()
+    time = models.CharField(max_length=80, help_text="e.g. 17:00, after the service, or Friday 18:00 to Sunday 14:00")
+    location = models.CharField(max_length=160)
+    summary = models.TextField(max_length=400)
+    image = image_field()
+    body = StreamField(ContentStreamBlock(), blank=True)
+    signup_slug = models.CharField(max_length=100, blank=True, verbose_name="sign-up sheet")
+    is_sample = models.BooleanField(default=False, verbose_name="sample event",
+                                    help_text="Marks example content so visitors can tell it is not a real event.")
+
+    base_form_class = EventPageForm
+    content_panels = Page.content_panels + [
+        MultiFieldPanel([FieldPanel("date"), FieldPanel("time"), FieldPanel("location")], heading="When and where"),
+        FieldPanel("summary"), FieldPanel("image"), FieldPanel("body"), FieldPanel("signup_slug"), FieldPanel("is_sample"),
+    ]
+    search_fields = Page.search_fields + [index.SearchField("summary"), index.FilterField("date")]
+    parent_page_types = ["church.WeekPage"]
+    subpage_types = []
+
+    class Meta:
+        verbose_name = "event"
+
+    @property
+    def signup_url(self):
+        return queries.signup_url(self.signup_slug)
+
+
+class ThoughtIndexPage(CrossroadsPage):
+    is_creatable = True
+    lead = models.TextField(blank=True, default="Short reflections from people in our church, on faith, Brno and life in between.")
+
+    content_panels = Page.content_panels + [FieldPanel("lead")]
+    parent_page_types = ["church.HomePage"]
+    subpage_types = ["church.ThoughtPage"]
+    max_count = 1
+
+    class Meta:
+        verbose_name = "going deeper index"
+
+    @property
+    def meta_description(self):
+        return "Short reflections from the BICF community."
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        context["thoughts"] = ThoughtPage.objects.live().public().child_of(self).order_by("-date", "-pk").select_related("image")
+        return context
+
+
+class ThoughtPage(CrossroadsPage):
+    is_creatable = True
+    date = models.DateField()
+    author = models.CharField(max_length=120)
+    excerpt = models.TextField(max_length=500)
+    image = image_field()
+    scripture = models.TextField(blank=True, help_text="A Bible verse shown above the text.")
+    body = StreamField(ContentStreamBlock(), blank=True)
+
+    content_panels = Page.content_panels + [
+        FieldPanel("date"), FieldPanel("author"), FieldPanel("excerpt"), FieldPanel("image"), FieldPanel("scripture"), FieldPanel("body"),
+    ]
+    search_fields = Page.search_fields + [index.SearchField("excerpt"), index.SearchField("body")]
+    parent_page_types = ["church.ThoughtIndexPage"]
+    subpage_types = []
+
+    class Meta:
+        verbose_name = "reflection"
+
+    @property
+    def meta_description(self):
+        return self.excerpt

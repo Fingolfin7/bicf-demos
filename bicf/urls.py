@@ -25,7 +25,8 @@ urlpatterns = [
     path("staff/", admin.site.urls),
     path("admin/", include(wagtailadmin_urls)),
     path("documents/", include(wagtaildocs_urls)),
-    path("", RedirectView.as_view(url="/admin/")),
+    path("", include("wagtail.urls")),
 ]
+
 
 

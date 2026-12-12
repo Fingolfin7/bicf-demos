@@ -18,7 +18,7 @@ EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
 INSTALLED_APPS = [
-    "staging", "events",
+    "staging", "events", "church",
     "wagtail.contrib.settings", "wagtail.contrib.redirects", "wagtail.embeds",
     "wagtail.sites", "wagtail.users", "wagtail.snippets", "wagtail.documents",
     "wagtail.images", "wagtail.search", "wagtail.admin", "wagtail",
@@ -46,6 +46,7 @@ TEMPLATES = [{
     "APP_DIRS": True,
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
+        "church.context_processors.crossroads",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
         "wagtail.contrib.settings.context_processors.settings",
@@ -95,3 +96,4 @@ WAGTAILDOCS_EXTENSIONS = ["pdf"]
 WAGTAILDOCS_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
 WAGTAILDOCS_SERVE_METHOD = "serve_view"
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
+
