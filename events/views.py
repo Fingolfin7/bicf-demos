@@ -1,0 +1,265 @@
+import csv
+import io
+
+from django.contrib.auth.decorators import login_required, permission_required
+from django.db.models import Count, Q
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_http_methods
+
+from . import conf, ics, services, tokens
+from .forms import RegistrationForm
+from .models import Event, Notification, Registration
+
+R = Registration.Status
+
+
+def _private(response):
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+def _public_event(slug):
+    return get_object_or_404(Event, slug=slug, is_published=True)
+
+
+# ---------------------------------------------------------------- public
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def signup(request, slug):
+    event = _public_event(slug)
+    slots = services.availability(event)
+    is_open = event.registration_open()
+    error = None
+    if request.method == "POST" and is_open:
+        form = RegistrationForm(request.POST, slots=slots)
+        if form.is_valid():
+            d = form.cleaned_data
+            try:
+                result = services.register(
+                    event=event,
+                    slot_key=d["slot"],
+                    name=d["name"],
+                    email=d["email"],
+                    phone=d["phone"],
+                    notes=d["notes"],
+                    consent=d["consent"],
+                    submission_key=d["submission_key"],
+                )
+            except services.RegistrationError as exc:
+                error = str(exc)
+                slots = services.availability(event)
+                form = RegistrationForm(request.POST, slots=slots)
+                is_open = event.registration_open()
+            else:
+                url = reverse("events:thanks", args=[event.slug])
+                token = tokens.make(result.registration, tokens.THANKS)
+                return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else ""))
+    else:
+        form = RegistrationForm(slots=slots)
+    status = 400 if (request.method == "POST" and (error or form.errors)) else 200
+    return render(
+        request,
+        "events/signup.html",
+        {"event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
+         "google_calendar_url": ics.google_calendar_url(event)},
+        status=status,
+    )
+
+
+@never_cache
+@require_GET
+def thanks(request, slug):
+    event = _public_event(slug)
+    public_id = tokens.read(request.GET.get("r", ""), tokens.THANKS, max_age=7 * 24 * 3600)
+    reg = Registration.objects.filter(public_id=public_id, event=event).select_related("slot").first() if public_id else None
+    if reg is None:
+        raise Http404
+    return _private(render(request, "events/thanks.html", {
+        "event": event, "registration": reg, "duplicate": request.GET.get("dup") == "1",
+        "google_calendar_url": ics.google_calendar_url(event),
+    }))
+
+
+def _token_registration(token, purpose):
+    public_id = tokens.read(token, purpose)
+    reg = (
+        Registration.objects.filter(public_id=public_id).select_related("event", "slot").first()
+        if public_id else None
+    )
+    if reg is None:
+        raise Http404
+    return reg
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def cancel(request, token):
+    """GET only shows a confirmation, so link scanners never release a place."""
+    reg = _token_registration(token, tokens.CANCEL)
+    done = False
+    if request.method == "POST" and reg.is_active:
+        done = services.cancel(reg)
+    return _private(render(request, "events/cancel.html", {
+        "registration": reg, "event": reg.event, "done": done,
+    }))
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def offer(request, token):
+    reg = _token_registration(token, tokens.OFFER)
+    accepted = False
+    if request.method == "POST" and reg.status == R.OFFERED:
+        accepted = services.accept_offer(reg) == R.CONFIRMED
+    expired = reg.status == R.OFFERED and reg.offer_expires_at and reg.offer_expires_at <= timezone.now()
+    return _private(render(request, "events/offer.html", {
+        "registration": reg, "event": reg.event, "accepted": accepted, "expired": expired,
+        "cancel_token": tokens.make(reg, tokens.CANCEL),
+        "offer_expires": reg.offer_expires_at.astimezone(conf.local_tz()) if reg.offer_expires_at else None,
+    }))
+
+
+@require_GET
+def calendar(request, slug):
+    event = _public_event(slug)
+    response = HttpResponse(ics.build_ics(event), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{event.slug}.ics"'
+    return response
+
+
+@never_cache
+@require_GET
+def availability(request, slug):
+    """Public availability without any personal data."""
+    event = _public_event(slug)
+    return JsonResponse({
+        "event": event.slug,
+        "open": event.registration_open(),
+        "canceled": event.is_canceled,
+        "slots": [
+            {k: s[k] for k in ("key", "label", "note", "capacity", "remaining", "full", "waitlist_enabled")}
+            for s in services.availability(event)
+        ],
+    })
+
+
+# ---------------------------------------------------------------- organizers
+
+PERM = "events.view_attendees"
+
+
+def organizer_only(view):
+    return login_required(permission_required(PERM, raise_exception=True)(never_cache(view)))
+
+
+@organizer_only
+def organizer_events(request):
+    events = Event.objects.annotate(
+        confirmed=Count("registrations", filter=Q(registrations__status=R.CONFIRMED)),
+        waiting=Count("registrations", filter=Q(registrations__status__in=[R.WAITLISTED, R.OFFERED])),
+    )
+    failed = Notification.objects.filter(status=Notification.Status.FAILED).count()
+    return _private(render(request, "events/organizer/event_list.html", {"events": events, "failed": failed}))
+
+
+def _slot_totals(event):
+    rows = []
+    for slot in event.slots.annotate(
+        confirmed=Count("registrations", filter=Q(registrations__status=R.CONFIRMED)),
+        offered=Count("registrations", filter=Q(registrations__status=R.OFFERED)),
+        waitlisted=Count("registrations", filter=Q(registrations__status=R.WAITLISTED)),
+        canceled=Count("registrations", filter=Q(registrations__status__in=[R.CANCELED, R.EXPIRED])),
+    ):
+        slot.remaining = max(slot.capacity - slot.confirmed - slot.offered, 0)
+        rows.append(slot)
+    return rows
+
+
+def _email_status(regs):
+    latest = {}
+    for n in Notification.objects.filter(registration__in=regs).order_by("created_at", "id"):
+        latest[n.registration_id] = n
+    failed = set(
+        Notification.objects.filter(registration__in=regs, status=Notification.Status.FAILED)
+        .values_list("registration_id", flat=True)
+    )
+    for reg in regs:
+        n = latest.get(reg.pk)
+        reg.email_status = n.get_status_display() if n else "—"
+        reg.email_failed = reg.pk in failed
+    return regs
+
+
+@organizer_only
+def organizer_event(request, slug):
+    event = get_object_or_404(Event, slug=slug)
+    regs = event.registrations.select_related("slot").order_by("slot__position", "slot_id", "created_at", "id")
+    status = request.GET.get("status")
+    if status in R.values:
+        regs = regs.filter(status=status)
+    regs = _email_status(list(regs))
+    failed = Notification.objects.filter(event=event, status=Notification.Status.FAILED).select_related("registration")
+    return _private(render(request, "events/organizer/event_detail.html", {
+        "event": event, "slots": _slot_totals(event), "registrations": regs,
+        "statuses": R.choices, "status": status, "failed_notifications": failed,
+    }))
+
+
+EXPORT_HEADERS = ["Slot", "Status", "Name", "Email", "Phone", "Notes", "Registered (Prague)",
+                  "Canceled (Prague)", "Consent", "Email status", "Registration ID"]
+
+
+def _safe(value):
+    """Prevent spreadsheet formula injection."""
+    value = "" if value is None else str(value)
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def _export_rows(event):
+    tz = conf.local_tz()
+    fmt = lambda dt: dt.astimezone(tz).strftime("%Y-%m-%d %H:%M") if dt else ""
+    regs = _email_status(list(event.registrations.select_related("slot").order_by("slot__position", "slot_id", "created_at")))
+    for r in regs:
+        yield [r.slot.label, r.get_status_display(), r.name, r.email, r.phone, r.notes,
+               fmt(r.created_at), fmt(r.canceled_at), "yes" if r.consent else "no",
+               r.email_status, str(r.public_id)]
+
+
+@organizer_only
+def organizer_export(request, slug, fmt):
+    event = get_object_or_404(Event, slug=slug)
+    filename = f"{event.slug}-attendees-{timezone.localdate():%Y%m%d}"
+    if fmt == "csv":
+        buf = io.StringIO()
+        buf.write("﻿")  # Excel-friendly UTF-8
+        writer = csv.writer(buf)
+        writer.writerow(EXPORT_HEADERS)
+        for row in _export_rows(event):
+            writer.writerow([_safe(v) for v in row])
+        response = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
+        return _private(response)
+    if fmt == "xlsx":
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Attendees"
+        ws.append(EXPORT_HEADERS)
+        for row in _export_rows(event):
+            ws.append([_safe(v) for v in row])
+        buf = io.BytesIO()
+        wb.save(buf)
+        response = HttpResponse(
+            buf.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{filename}.xlsx"'
+        return _private(response)
+    raise Http404

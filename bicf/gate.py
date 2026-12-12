@@ -26,7 +26,7 @@ def restrict(get_response):
 
     def middleware(request):
         if (settings.STAGING and request.path not in {
-            "/healthz/", "/robots.txt", "/sw.js", "/review/", "/logout/",
+            "/healthz/", "/robots.txt", "/tasks/tick/", "/sw.js", "/review/", "/logout/",
         } and not request.user.is_authenticated):
             return redirect_to_login(request.path, login_url="/review/")
         return get_response(request)
@@ -42,5 +42,6 @@ def health(request):
 
 def robots(request):
     return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
+
 
 

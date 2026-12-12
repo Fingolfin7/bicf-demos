@@ -18,6 +18,7 @@ EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
 INSTALLED_APPS = [
+    "staging", "events",
     "wagtail.contrib.settings", "wagtail.contrib.redirects", "wagtail.embeds",
     "wagtail.sites", "wagtail.users", "wagtail.snippets", "wagtail.documents",
     "wagtail.images", "wagtail.search", "wagtail.admin", "wagtail",
@@ -83,3 +84,14 @@ if STAGING:
         "formatters": {"safe": {"()": "bicf.gate.SafeFormatter"}},
         "loggers": {"django": {"handlers": ["stderr"], "level": "WARNING", "propagate": False}},
     }
+
+STORAGES = {
+    "default": {"BACKEND": "staging.storage.DatabaseStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+WAGTAILIMAGES_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+WAGTAILIMAGES_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"]
+WAGTAILDOCS_EXTENSIONS = ["pdf"]
+WAGTAILDOCS_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
+WAGTAILDOCS_SERVE_METHOD = "serve_view"
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000

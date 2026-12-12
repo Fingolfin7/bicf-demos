@@ -8,9 +8,13 @@ from django.views.generic import RedirectView
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
+from staging import views
 from . import gate
 
 urlpatterns = [
+    path("uploads/<path:path>", views.image),
+    path("tasks/tick/", views.tick),
+    path("", include("events.urls")),
     path("sw.js", serve, {"document_root": settings.BASE_DIR / "static", "path": "js/worker.js"}),
     path("favicon.ico", RedirectView.as_view(url="/static/favicon.svg")),
     re_path(r"^media/(?P<path>.+)$", serve, {"document_root": settings.BASE_DIR / "public/media"}),
@@ -23,4 +27,5 @@ urlpatterns = [
     path("documents/", include(wagtaildocs_urls)),
     path("", RedirectView.as_view(url="/admin/")),
 ]
+
 
