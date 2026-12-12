@@ -1,5 +1,7 @@
 {
-  "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "archive", "media-src"]
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2022", "DOM", "DOM.Iterable"], "strict": true,
+    "skipLibCheck": true, "outDir": "static/js", "types": []
+  },
+  "include": ["frontend/*.ts"], "exclude": ["frontend/worker.ts"]
 }

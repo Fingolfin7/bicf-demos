@@ -1,0 +1,9 @@
+<details class="bicf-install">
+  <summary>Install BICF on your phone</summary>
+  <p><strong>Android</strong> · In Chrome, open the menu and choose Install app or Add to Home screen.</p>
+  <p><strong>iPhone</strong> · In Safari, tap Share, then Add to Home Screen and Add.</p>
+  <button type="button" hidden id="install-bicf">Install BICF</button>
+  <p>The meeting address is available offline. Signups need an internet connection.</p>
+</details>
+<div id="offline-warning" role="status" hidden>You're offline. Reconnect before registering or changing a booking.</div>
+{% if request.user.is_authenticated %}<form method="post" class="bicf-session" action="/logout/">{% csrf_token %}<button>Sign out of preview</button></form>{% endif %}

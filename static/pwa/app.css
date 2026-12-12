@@ -1,0 +1,5 @@
+.bicf-install,.bicf-session{margin-block:1rem;font-size:1rem;line-height:1.55;text-align:left}
+.bicf-install summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
+.bicf-install button,.bicf-session button{font:inherit;background:transparent;color:inherit;cursor:pointer;border:1px solid currentColor;padding:.45rem .8rem}
+#offline-warning{position:fixed;inset:auto 0 0;background:#182a42;color:#fff;z-index:2000;padding:1rem;text-align:center}
+@media(display-mode:standalone){.bicf-install{display:none}}
