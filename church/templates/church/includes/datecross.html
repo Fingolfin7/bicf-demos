@@ -1,0 +1,7 @@
+{% load crossroads_tags %}{# An event date set in the four quarters of the BICF cross: day | month over weekday | time. #}
+<p class="x-datecross">
+  <span class="x-datecross__day">{{ date|date:"d" }}</span>
+  <span class="x-datecross__month">{{ date|date:"M" }}</span>
+  <span class="x-datecross__wd">{{ date|date:"D" }}</span>
+  <span class="x-datecross__time">{{ time|first_time }}</span>
+</p>

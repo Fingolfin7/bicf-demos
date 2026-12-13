@@ -1,0 +1,10 @@
+<div class="x-inline-events">
+  <h2>{{ value.heading }}</h2>
+  {% if events %}
+  <ul class="x-eventlist" role="list">
+    {% for e in events %}{% include 'church/includes/event_row.html' %}{% endfor %}
+  </ul>
+  {% else %}
+  <p class="x-muted">No events are planned just now. Check back soon.</p>
+  {% endif %}
+</div>

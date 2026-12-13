@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags %}
+{% block content %}
+  {% with parent=page.get_parent date_line=page.date|date:"j F Y"|add:" · "|add:page.author %}
+  {% include 'church/includes/pagehead.html' with title=page.title lead=page.excerpt image=page.image crumb_href=parent.url crumb_label=parent.title date_line=date_line %}
+  {% endwith %}
+  <section class="x-section x-section--top">
+    <div class="x-wrap x-body x-body--single">
+      <article class="x-prose">
+        {% if page.scripture %}<blockquote>{{ page.scripture }}</blockquote>{% endif %}
+        {% for block in page.body %}{% include_block block with block_id=block.id %}{% endfor %}
+      </article>
+    </div>
+  </section>
+{% endblock %}

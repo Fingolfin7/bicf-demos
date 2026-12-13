@@ -1,5 +1,11 @@
+import json
+import uuid
+from urllib.parse import urlencode
+
 from django import forms
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.core import signing
 from django.db import models
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -19,7 +25,8 @@ from .forms import FORMS
 
 IMAGE_MODEL = get_image_model_string()
 DAYS = [(d, d) for d in queries.DAY_ORDER]
-FORM_SESSION_KEY = "church_form_sent"
+FORM_SENT_SALT = "church.form-sent"
+FORM_SENT_MAX_AGE = 15 * 60
 
 
 def settings_for(model, request=None):
@@ -50,6 +57,11 @@ DEFAULT_DIRECTIONS = [
 ]
 
 
+def default_directions():
+    """Raw StreamField JSON for the default directions (a callable keeps migrations small)."""
+    return json.dumps([{"type": t, "value": v, "id": str(uuid.uuid4())} for t, v in DEFAULT_DIRECTIONS])
+
+
 @register_setting(icon="home")
 class SiteSettings(BaseSiteSetting):
     """Church details used across the site: header, footer, visit page."""
@@ -67,7 +79,7 @@ class SiteSettings(BaseSiteSetting):
     map_url = models.URLField(max_length=500, default="https://mapy.cz/zakladni?q=Dus%C3%ADkova%205%2C%20Brno")
     email = models.EmailField(default="we-are@bicf.cz")
     facebook = models.URLField(max_length=500, blank=True, default="https://www.facebook.com/BrnoInternationalChristianFellowship")
-    directions = StreamField([("direction", DirectionBlock())], blank=True, default=DEFAULT_DIRECTIONS)
+    directions = StreamField([("direction", DirectionBlock())], blank=True, default=default_directions)
 
     panels = [
         MultiFieldPanel([FieldPanel("name"), FieldPanel("short_name"), FieldPanel("tagline"), FieldPanel("intro"), FieldPanel("mission")], heading="Who we are"),
@@ -273,8 +285,18 @@ class StandardPage(CrossroadsPage):
     class Meta:
         verbose_name = "page"
 
-    def get_form_class(self):
+    def get_visitor_form_class(self):
         return FORMS.get(self.form)
+
+    def form_was_sent(self, token):
+        """True only for a signed, recent token issued after this page's form was saved."""
+        if not token:
+            return False
+        try:
+            data = signing.loads(token, salt=FORM_SENT_SALT, max_age=FORM_SENT_MAX_AGE)
+        except signing.BadSignature:
+            return False
+        return data == {"p": self.pk, "f": self.form}
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
@@ -287,18 +309,23 @@ class StandardPage(CrossroadsPage):
         return context
 
     def serve(self, request, *args, **kwargs):
-        form_class = self.get_form_class()
+        form_class = self.get_visitor_form_class()
         if form_class is None:
             return super().serve(request, *args, **kwargs)
+        if settings.STAGING:
+            context = self.get_context(request, *args, **kwargs)
+            context["preview_form"] = True
+            return TemplateResponse(request, self.get_template(request, *args, **kwargs), context,
+                                    status=405 if request.method == "POST" else 200)
         sent = False
         if request.method == "POST" and not getattr(request, "is_preview", False):
             form = form_class(request.POST)
             if form.is_valid():
-                form.save(page=self)
-                request.session[FORM_SESSION_KEY] = self.pk
-                return redirect(request.path + "#form")
+                form.save(page=self)  # committed before we say anything was sent
+                token = signing.dumps({"p": self.pk, "f": self.form}, salt=FORM_SENT_SALT)
+                return redirect(f"{request.path}?{urlencode({'sent': token})}#form")
         else:
-            sent = request.session.pop(FORM_SESSION_KEY, None) == self.pk
+            sent = self.form_was_sent(request.GET.get("sent", ""))
             form = form_class(initial=form_class.initial_from(request.GET))
         context = self.get_context(request, *args, **kwargs)
         context.update(form=form, form_sent=sent)
@@ -337,7 +364,17 @@ class VisitPage(CrossroadsPage):
 
     @property
     def meta_description(self):
-        return self.lead
+        return self.lead or self.default_lead(settings_for(SiteSettings))
+
+    @staticmethod
+    def default_lead(s):
+        return (f"Every {s.service_day} at {queries.friendly_time(s.service_time)} at the {s.venue}, {s.address}. "
+                "Here’s how to find us and what to expect.")
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        context["lead"] = self.lead or self.default_lead(settings_for(SiteSettings, request))
+        return context
 
     def meet_url(self):
         if self.meet_page and self.meet_page.live and self.meet_page.url:

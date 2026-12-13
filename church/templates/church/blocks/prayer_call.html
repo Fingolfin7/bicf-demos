@@ -1,0 +1,9 @@
+<section class="x-prayer" aria-labelledby="prayer-{{ block_id|default:'p' }}">
+  <div class="x-wrap x-prayer__grid">
+    <div>
+      <h2 id="prayer-{{ block_id|default:'p' }}" class="x-prayer__title">{{ value.title }}</h2>
+      {% if value.text %}<p>{{ value.text }}</p>{% endif %}
+      {% if value.link.href %}<a class="x-btn x-btn--white" href="{{ value.link.href }}">{{ value.link.label }}</a>{% endif %}
+    </div>
+  </div>
+</section>

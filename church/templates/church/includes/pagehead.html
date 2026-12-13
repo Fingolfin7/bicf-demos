@@ -1,0 +1,13 @@
+{% load crossroads_tags %}<section class="x-pagehead{% if image %} x-pagehead--image{% endif %}">
+  <div class="x-pagehead__text">
+    {% if crumb_href %}<a class="x-crumb" href="{{ crumb_href }}">{{ crumb_label }}</a>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if lead %}<p>{{ lead }}</p>{% endif %}
+    {% if date_line %}<p class="x-pagehead__date">{{ date_line }}</p>{% endif %}
+  </div>
+  {% if image %}
+  <div class="x-pagehead__img">
+    {% picture image sizes="(min-width: 900px) 50vw, 100vw" alt="" fetchpriority="high" %}
+  </div>
+  {% endif %}
+</section>

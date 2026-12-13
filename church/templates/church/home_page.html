@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags %}
+{% block title %}{% firstof page.seo_title crossroads.settings.name %} | {{ crossroads.settings.tagline }}{% endblock %}
+{% block content %}
+  {% if not has_hero %}<h1 class="x-sr">{{ crossroads.settings.name }}</h1>{% endif %}
+  {% for block in page.body %}{% include_block block with block_id=block.id %}{% endfor %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% load crossroads_tags %}<div class="x-card x-signupcard">
+  <p class="x-label">Sign-up sheet</p>
+  <h3>{% firstof value.heading event.title "Sign up" %}</h3>
+  {% if event.starts_at %}<p class="x-event__meta">{{ event.starts_at|prague|date:"l j F Y" }}</p>{% endif %}
+  {% if value.text %}<p>{{ value.text }}</p>{% endif %}
+  {% if event %}<a class="x-arrow" href="{{ href }}">{{ value.label|default:'Sign up' }}</a>{% else %}<p class="x-muted">This sign-up sheet isn’t open at the moment.</p>{% endif %}
+</div>

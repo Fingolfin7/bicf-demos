@@ -1,0 +1,15 @@
+<section class="x-section x-section--tint" aria-labelledby="events-{{ block_id|default:'p' }}">
+  <div class="x-wrap">
+    <div class="x-head">
+      <h2 id="events-{{ block_id|default:'p' }}" class="x-h2">{{ value.heading }}</h2>
+      {% if value.link.href %}<a class="x-arrow" href="{{ value.link.href }}">{{ value.link.label }}</a>{% endif %}
+    </div>
+    {% if events %}
+    <div class="x-events">
+      {% for e in events %}{% include 'church/includes/event_card.html' %}{% endfor %}
+    </div>
+    {% else %}
+    <p class="x-muted">No events are planned just now. Check back soon.</p>
+    {% endif %}
+  </div>
+</section>

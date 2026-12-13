@@ -1,0 +1,10 @@
+{% load crossroads_tags %}<section class="x-section{% if value.background == 'blue' %} x-section--blue{% endif %}" aria-labelledby="it-{{ block_id|default:'p' }}">
+  <div class="x-wrap x-meet{% if value.background != 'blue' %} x-meet--plain{% endif %}">
+    <div class="x-meet__img">{% picture value.image sizes="(min-width: 900px) 45vw, 100vw" alt=value.alt loading="lazy" %}</div>
+    <div>
+      <h2 id="it-{{ block_id|default:'p' }}" class="x-h2">{{ value.heading }}</h2>
+      <div class="x-meet__text">{{ value.text }}</div>
+      {% if value.link.href %}<a class="x-btn{% if value.background == 'blue' %} x-btn--white{% endif %}" href="{{ value.link.href }}">{{ value.link.label|default:'Find out more' }}</a>{% endif %}
+    </div>
+  </div>
+</section>

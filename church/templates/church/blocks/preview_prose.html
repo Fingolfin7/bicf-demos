@@ -1,0 +1,5 @@
+{% extends "church/blocks/preview.html" %}
+{# Text-column blocks are previewed inside the page's text column. #}
+{% block content %}
+  <div class="x-section x-section--top"><div class="x-wrap x-body x-body--single"><div class="x-prose">{{ block.super }}</div></div></div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% load crossroads_tags %}<section class="x-section" aria-labelledby="week-{{ block_id|default:'p' }}">
+  <div class="x-wrap">
+    <div class="x-head">
+      <h2 id="week-{{ block_id|default:'p' }}" class="x-h2">{{ value.heading }}</h2>
+      {% if value.link.href %}<a class="x-arrow" href="{{ value.link.href }}">{{ value.link.label }}</a>{% endif %}
+    </div>
+    <ul class="x-rows" role="list">
+      {% for g in groups %}
+      <li>
+        <a href="{{ g|group_url:fallback_url|default:crossroads.links.week }}">
+          <span class="x-plus" aria-hidden="true"></span>
+          <span class="x-rows__day">{{ g.day }}</span>
+          <span class="x-rows__name">{{ g.name }}</span>
+          <span class="x-rows__meta">{{ g.time }} · {{ g.place }}<br>{{ g.frequency }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>

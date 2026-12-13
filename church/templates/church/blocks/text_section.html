@@ -1,0 +1,6 @@
+<section class="x-section{% if value.background %} x-section--{{ value.background }}{% endif %}" aria-labelledby="text-{{ block_id|default:'p' }}">
+  <div class="x-wrap">
+    <h2 id="text-{{ block_id|default:'p' }}" class="x-h2">{{ value.heading }}</h2>
+    <div class="x-prose{% if value.background == 'blue' %} x-prose--light{% endif %}">{{ value.body }}</div>
+  </div>
+</section>

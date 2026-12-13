@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags crossroads_tags %}
+{% block content %}
+  {% include 'church/includes/pagehead.html' with title=page.title lead=page.lead %}
+
+  <section class="x-section x-section--top">
+    <div class="x-wrap">
+      <h2 class="x-h2">{{ page.groups_heading }}</h2>
+      <ul class="x-rows x-rows--week" role="list">
+        {% for g in groups %}
+        <li>
+          <a href="{{ g|group_url:crossroads.links.contact }}">
+            <span class="x-plus" aria-hidden="true"></span>
+            <span class="x-rows__day">{{ g.day }}</span>
+            <span class="x-rows__name">{{ g.name }}<small>{{ g.audience }}</small></span>
+            <span class="x-rows__meta">{{ g.time }} · {{ g.place }}<br>{{ g.frequency }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <section class="x-section x-section--tint">
+    <div class="x-wrap">
+      <h2 class="x-h2">{{ page.events_heading }}</h2>
+      {% if events %}
+      <ul class="x-eventlist" role="list">
+        {% for e in events %}{% include 'church/includes/event_row.html' %}{% endfor %}
+      </ul>
+      {% else %}
+      <p class="x-muted">No events are planned just now. Check back soon, or come along on {{ crossroads.settings.service_day }}.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if signups %}
+  <section class="x-section">
+    <div class="x-wrap">
+      <h2 class="x-h2">{{ page.signups_heading }}</h2>
+      <div class="x-sheets">
+        {% for su in signups %}
+        <a class="x-sheet" href="{{ su.slug|signup_url }}">
+          <h3>{{ su.title }}</h3>
+          {% if su.starts_at %}<p>{{ su.starts_at|prague|date:"l j F" }}</p>{% endif %}
+          <p class="x-sheet__left">Sign up</p>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+{% endblock %}

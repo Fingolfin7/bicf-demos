@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags %}
+{% block content %}
+  {% include 'church/includes/pagehead.html' with title=page.title lead=page.summary image=page.image %}
+  <section class="x-section x-section--top">
+    <div class="x-wrap x-body{% if form %} x-body--single{% endif %}">
+      <div>
+        {% if preview_form %}
+          <div class="x-prose" id="form"><h2>Private preview</h2>
+            <p>This form is closed during testing. Nothing entered here will reach the church. Please keep personal messages and prayer requests off this site.</p>
+          </div>
+        {% else %}
+          <div class="x-prose">{% for block in page.body %}{% include_block block with block_id=block.id %}{% endfor %}</div>
+        {% endif %}
+        {% if form %}<div class="x-formwrap">{% include 'church/includes/form.html' %}</div>{% endif %}
+      </div>
+      {% if not form %}
+      <aside class="x-aside">
+        {% with s=crossroads.settings %}
+        <div class="x-card x-card--blue">
+          <p class="x-label">Join us</p>
+          <p class="x-card__big">{{ s.service_day }}s, {{ s.service_time }}</p>
+          <p>{{ s.venue }}, {{ s.address }}</p>
+          <a class="x-btn x-btn--white" href="{{ crossroads.links.visit }}">Plan a visit</a>
+        </div>
+        {% endwith %}
+        {% if siblings|length > 1 %}
+        <nav class="x-card" aria-label="In this section">
+          <p class="x-label">{{ section_label }}</p>
+          <ul>
+            {% for p in siblings %}<li><a href="{% pageurl p %}"{% if p.pk == page.pk %} aria-current="page"{% endif %}>{{ p.title }}</a></li>{% endfor %}
+          </ul>
+        </nav>
+        {% endif %}
+      </aside>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

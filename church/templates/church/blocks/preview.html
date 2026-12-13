@@ -1,0 +1,8 @@
+{% extends "wagtailcore/shared/block_preview.html" %}
+{% load static %}
+{# Block-picker previews in the editor, styled exactly like the published site. #}
+{% block css %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'fonts/archivo.css' %}">
+  <link rel="stylesheet" href="{% static 'crossroads/crossroads.css' %}">
+{% endblock %}

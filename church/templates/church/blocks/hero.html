@@ -1,0 +1,30 @@
+{% load crossroads_tags %}{% with s=crossroads.settings %}
+<section class="x-hero" aria-labelledby="hero-{{ block_id|default:'top' }}">
+  <div class="x-wrap x-hero__intro">
+    <h1 id="hero-{{ block_id|default:'top' }}" class="x-hero__title">{{ value.title }}{% if value.highlight %} <span>{{ value.highlight|nbsp }}</span>{% endif %}</h1>
+    <div class="x-hero__aside">
+      <p>{% firstof value.intro s.intro %}</p>
+      <div class="x-actions">
+        {% if value.primary.href %}<a class="x-btn" href="{{ value.primary.href }}">{{ value.primary.label }}</a>{% endif %}
+        {% if value.secondary.href %}<a class="x-btn x-btn--line" href="{{ value.secondary.href }}">{{ value.secondary.label }}</a>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="x-quads">
+    {% for q in value.quarters %}
+    <a class="x-quad x-quad--{{ forloop.counter }}" href="{{ q.href|default:'#main' }}">
+      {% if forloop.counter <= 2 %}{% picture q.image sizes="(min-width: 800px) 50vw, 100vw" alt=q.alt fetchpriority="high" style="object-position:"|add:q.position %}{% else %}{% picture q.image sizes="(min-width: 800px) 50vw, 100vw" alt=q.alt loading="lazy" style="object-position:"|add:q.position %}{% endif %}
+      <span class="x-quad__letter" aria-hidden="true">{{ q.letter }}</span>
+      <span class="x-quad__text">
+        <span class="x-quad__word">{{ q.word }}</span>
+        {% if q.note %}<span class="x-quad__note">{{ q.note }}</span>{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+    <div class="x-quads__centre" aria-hidden="true">
+      <span class="x-quads__badge"><b>{{ s.service_time }}</b> {{ s.service_day }}s</span>
+    </div>
+  </div>
+</section>
+{% endwith %}

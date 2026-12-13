@@ -1,0 +1,105 @@
+{% load static wagtailcore_tags wagtailuserbar crossroads_tags %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% if page %}{% firstof page.seo_title page.title %} | {{ crossroads.settings.short_name }}{% else %}{{ crossroads.settings.name }} | {{ crossroads.settings.tagline }}{% endif %}{% endblock %}</title>
+    <meta name="description" content="{% block description %}{% firstof page.search_description page.meta_description crossroads.settings.intro %}{% endblock %}">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{% block og_title %}{% if page %}{% firstof page.seo_title page.title %}{% else %}{{ crossroads.settings.name }}{% endif %}{% endblock %}">
+    <meta property="og:description" content="{% firstof page.search_description page.meta_description crossroads.settings.intro %}">
+    {% block og_image %}{% if page.meta_image %}{% rendition_url page.meta_image as og_url %}{% endif %}<meta property="og:image" content="{% if og_url %}{% absolute og_url %}{% else %}{% absolute '/media/bicf/congregation-singing.webp' %}{% endif %}">{% endblock %}
+    {% if crossroads.noindex %}<meta name="robots" content="noindex">{% endif %}
+    <link rel="stylesheet" href="{% static 'fonts/archivo.css' %}">
+    <link rel="stylesheet" href="{% static 'crossroads/crossroads.css' %}">
+    {% include 'pwa_head.html' %}
+    <script src="{% static 'js/site.js' %}" defer></script>
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body class="{% block body_class %}{% endblock %}">
+    <a class="x-skip" href="#main">Skip to content</a>
+    <header class="x-header">
+      <a class="x-brand" href="{{ crossroads.links.home }}" aria-label="{{ crossroads.settings.name }}, home">
+        {% include 'church/includes/logo.html' with cls='x-brand__logo' %}
+      </a>
+      <nav class="x-nav" aria-label="Main">
+        <ul>
+          {% for item in crossroads.nav %}<li><a href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>{% endfor %}
+          {% if crossroads.more %}
+          <li class="more">
+            <details class="more__details" data-more>
+              <summary{% if crossroads.more_current %} data-current{% endif %}>More <svg class="more__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+              <ul class="more__list" role="list">
+                {% for item in crossroads.more %}<li><a href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.title }}</a></li>{% endfor %}
+              </ul>
+            </details>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+      <a class="x-when" href="{{ crossroads.links.visit }}"><span>{{ crossroads.settings.service_day }}s</span> {{ crossroads.settings.service_time }}</a>
+      <button class="x-menu-btn" type="button" aria-expanded="false" aria-controls="x-menu"><span class="x-menu-btn__icon" aria-hidden="true"></span><span class="x-menu-btn__label">Menu</span></button>
+    </header>
+
+    <div class="x-menu" id="x-menu" hidden>
+      <ul class="x-menu__main">
+        <li><a href="{{ crossroads.links.home }}">Home</a></li>
+        {% for item in crossroads.nav %}<li><a href="{{ item.href }}">{{ item.label }}</a></li>{% endfor %}
+        {% for item in crossroads.more_extra %}<li><a href="{{ item.href }}">{{ item.title }}</a></li>{% endfor %}
+      </ul>
+      <div class="x-menu__cols">
+        <div>
+          <p class="x-label">Join in</p>
+          <ul>{% for item in crossroads.join_in %}<li><a href="{{ item.href }}">{{ item.title }}</a></li>{% endfor %}</ul>
+        </div>
+        <div>
+          <p class="x-label">Who we are</p>
+          <ul>{% for item in crossroads.who_we_are %}<li><a href="{{ item.href }}">{{ item.title }}</a></li>{% endfor %}</ul>
+        </div>
+      </div>
+    </div>
+
+    <main id="main">
+      {% block content %}{% endblock %}
+    </main>
+
+    {% with s=crossroads.settings %}
+    <footer class="x-footer">
+      <div class="x-footer__cross" aria-hidden="true"></div>
+      <div class="x-footer__q x-footer__q--1">
+        {% include 'church/includes/logo.html' with cls='x-footer__logo' %}
+        <p class="x-footer__tag">{{ s.tagline }}.</p>
+      </div>
+      <div class="x-footer__q x-footer__q--2">
+        <p class="x-label">Every {{ s.service_day }}</p>
+        <p class="x-footer__big">{{ s.service_time|friendly_time }}</p>
+        <p>{{ s.venue }}<br>{{ s.address }}<br><a href="{{ s.map_url }}" rel="noopener">Open in Mapy.cz</a></p>
+      </div>
+      <div class="x-footer__q x-footer__q--3">
+        <div>
+          <p class="x-label">Join in</p>
+          <ul>{% for item in crossroads.join_in %}<li><a href="{{ item.href }}">{{ item.title }}</a></li>{% endfor %}</ul>
+        </div>
+        <div>
+          <p class="x-label">Who we are</p>
+          <ul>{% for item in crossroads.who_we_are %}<li><a href="{{ item.href }}">{{ item.title }}</a></li>{% endfor %}</ul>
+        </div>
+      </div>
+      <div class="x-footer__q x-footer__q--4">
+        <p class="x-label">Get in touch</p>
+        <ul>
+          <li><a href="mailto:{{ s.email }}">{{ s.email }}</a></li>
+          <li><a href="{{ crossroads.links.contact }}">Contact form</a></li>
+          <li><a href="{{ crossroads.links.prayer }}">Prayer box</a></li>
+          {% if s.facebook %}<li><a href="{{ s.facebook }}" rel="noopener">Facebook</a></li>{% endif %}
+        </ul>
+        <div class="x-footer__install">{% include 'install.html' %}</div>
+        <p class="x-footer__legal">© {{ crossroads.year }} {{ s.short_name }}. <a href="{{ crossroads.links.privacy }}">Privacy</a>. No tracking.</p>
+      </div>
+    </footer>
+    {% endwith %}
+    {% wagtailuserbar %}
+  </body>
+</html>

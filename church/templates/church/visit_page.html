@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags crossroads_tags %}
+{% block content %}
+  {% with s=crossroads.settings %}
+  {% include 'church/includes/pagehead.html' with title=page.title lead=lead image=page.image %}
+
+  <section class="x-section">
+    <div class="x-wrap x-visit">
+      <div>
+        <h2 class="x-h2">{{ page.directions_heading }}</h2>
+        <ol class="x-crossgrid x-steps">
+          {% for d in s.directions %}
+          <li><span class="x-steps__n">{{ forloop.counter }}</span><h3>{{ d.value.step }}</h3><p>{{ d.value.detail }}</p></li>
+          {% endfor %}
+        </ol>
+        <p class="x-muted">{{ s.venue }}, {{ s.address }}. <a class="x-arrow" href="{{ s.map_url }}" rel="noopener">Open in Mapy.cz</a></p>
+      </div>
+      {% include 'church/includes/route_map.html' with cls='x-map' %}
+    </div>
+  </section>
+
+  <section class="x-section x-section--blue">
+    <div class="x-wrap x-meet">
+      <div class="x-meet__img">{% picture page.meet_image sizes="(min-width: 900px) 45vw, 100vw" alt=page.meet_image_alt loading="lazy" %}</div>
+      <div>
+        <h2 class="x-h2">{{ page.meet_heading }}</h2>
+        {% if page.meet_text %}<p>{{ page.meet_text }}</p>{% endif %}
+        <a class="x-btn x-btn--white" href="{% firstof page.meet_url crossroads.links.contact %}">{{ page.meet_button }}</a>
+      </div>
+    </div>
+  </section>
+
+  {% if page.faqs %}
+  <section class="x-section">
+    <div class="x-wrap x-wrap--narrow">
+      <h2 class="x-h2">{{ page.faq_heading }}</h2>
+      <div class="x-faq">
+        {% for f in page.faqs %}<details><summary><span class="x-plus" aria-hidden="true"></span>{{ f.value.question }}</summary><p>{{ f.value.answer }}</p></details>{% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+  {% endwith %}
+{% endblock %}

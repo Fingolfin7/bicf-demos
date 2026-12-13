@@ -1,0 +1,11 @@
+{% load wagtailcore_tags crossroads_tags %}<li>
+  {% include 'church/includes/datecross.html' with date=e.date time=e.time %}
+  <div>
+    {% if e.is_sample %}<p class="x-sample">Sample event</p>{% endif %}
+    <h3><a href="{% pageurl e %}">{{ e.title }}</a></h3>
+    <p class="x-event__meta">{{ e.time }} · {{ e.location }}</p>
+    <p>{{ e.summary }}</p>
+    {% if e.signup_slug %}<a class="x-arrow" href="{{ e.signup_url }}">Sign up</a>{% endif %}
+  </div>
+  <div class="x-eventlist__img">{% picture e.image sizes="280px" alt="" loading="lazy" %}</div>
+</li>

@@ -1,0 +1,4 @@
+{% load crossroads_tags %}<figure class="x-figure">
+  {% picture value.image sizes="(min-width: 900px) 760px, 100vw" alt=value.alt loading="lazy" %}
+  {% if value.caption %}<figcaption>{{ value.caption }}</figcaption>{% endif %}
+</figure>

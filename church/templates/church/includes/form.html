@@ -1,0 +1,50 @@
+{# Contact form / prayer box. Server-validated; site.ts adds the same checks before sending. #}
+<div class="bf" id="form" data-bf="{{ form.kind }}">
+  {% if form_sent %}
+  <div class="bf-success" tabindex="-1" data-bf-success>
+    <h2 class="bf-success-title">{{ form.success_title }}</h2>
+    <p>{{ form.success_message }}</p>
+  </div>
+  {% else %}
+  <div class="bf-head">
+    <h2 class="bf-title">{{ form.title }}</h2>
+    {% if form.intro %}<p class="bf-intro">{{ form.intro }}</p>{% endif %}
+  </div>
+  {% if form.non_field_errors or form.website.errors %}
+  <div class="bf-alert" role="alert">
+    {% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}
+    {% for e in form.website.errors %}<p>{{ e }}</p>{% endfor %}
+  </div>
+  {% endif %}
+  <form class="bf-form" method="post" action="{{ request.path }}#form" novalidate data-bf-form>
+    {% csrf_token %}
+    <div class="bf-grid">
+      {% for field in form.grid_fields %}
+      <div class="bf-field bf-{{ field.field.width }}">
+        <label class="bf-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="bf-optional">(optional)</span>{% endif %}</label>
+        {% if field.help_text %}<p class="bf-help" id="{{ field.auto_id }}-help">{{ field.help_text }}</p>{% endif %}
+        {{ field }}
+        <p class="bf-error" id="{{ field.auto_id }}-err" data-default="{{ field.field.client_error }}"{% if not field.errors %} hidden{% endif %}>{% if field.errors %}{{ field.errors.0 }}{% else %}{{ field.field.client_error }}{% endif %}</p>
+      </div>
+      {% endfor %}
+
+      <div class="bf-field bf-full bf-consent">
+        <label class="bf-option">
+          {{ form.consent }}
+          <span>{{ form.consent_text }} <a href="{{ crossroads.links.privacy }}">How we handle your data</a></span>
+        </label>
+        <p class="bf-error" id="{{ form.consent.auto_id }}-err"{% if not form.consent.errors %} hidden{% endif %}>{% if form.consent.errors %}{{ form.consent.errors.0 }}{% else %}Tick this box so we’re allowed to read your message.{% endif %}</p>
+      </div>
+
+      <div class="bf-trap" aria-hidden="true">
+        <label>Leave this empty {{ form.website }}</label>
+      </div>
+    </div>
+
+    <div class="bf-actions">
+      <button class="bf-submit" type="submit">{{ form.submit_label }}</button>
+      <p class="bf-status" role="status" aria-live="polite">{% if form.errors %}Some fields need attention.{% endif %}</p>
+    </div>
+  </form>
+  {% endif %}
+</div>

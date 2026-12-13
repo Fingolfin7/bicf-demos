@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags crossroads_tags %}
+{% block content %}
+  {% with parent=page.get_parent %}
+  {% include 'church/includes/pagehead.html' with title=page.title lead=page.summary image=page.image crumb_href=parent.url crumb_label=parent.title %}
+  {% endwith %}
+  <section class="x-section x-section--top">
+    <div class="x-wrap x-body x-body--single">
+      <article>
+        <div class="x-eventfacts">
+          {% include 'church/includes/datecross.html' with date=page.date time=page.time %}
+          <div>
+            {% if page.is_sample %}<p class="x-sample">Sample event</p>{% endif %}
+            <p class="x-event__meta">{{ page.date|date:"l j F Y" }} · {{ page.time }}</p>
+            <p class="x-event__meta">{{ page.location }}</p>
+            {% if page.signup_slug %}<a class="x-btn" href="{{ page.signup_url }}">Sign up</a>{% endif %}
+          </div>
+        </div>
+        <div class="x-prose">{% for block in page.body %}{% include_block block with block_id=block.id %}{% endfor %}</div>
+      </article>
+    </div>
+  </section>
+{% endblock %}

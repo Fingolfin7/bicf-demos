@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load wagtailcore_tags crossroads_tags %}
+{% block content %}
+  {% include 'church/includes/pagehead.html' with title=page.title lead=page.lead %}
+  <section class="x-section x-section--top">
+    <div class="x-wrap">
+      <ul class="x-thoughts" role="list">
+        {% for t in thoughts %}
+        <li>
+          <a href="{% pageurl t %}">
+            <div class="x-thoughts__img">{% picture t.image sizes="(min-width: 900px) 30vw, 90vw" alt="" loading="lazy" %}</div>
+            <p class="x-label">{{ t.date|date:"j F Y" }} · {{ t.author }}</p>
+            <h2>{{ t.title }}</h2>
+            <p>{{ t.excerpt }}</p>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+{% endblock %}

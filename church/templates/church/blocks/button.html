@@ -1,0 +1,1 @@
+{% if value.href %}<p class="x-buttonrow"><a class="{% if value.style == 'arrow' %}x-arrow{% elif value.style == 'line' %}x-btn x-btn--line{% else %}x-btn{% endif %}" href="{{ value.href }}">{{ value.label|default:'Find out more' }}</a></p>{% endif %}

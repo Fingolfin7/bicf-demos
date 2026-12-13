@@ -1,0 +1,14 @@
+<section class="x-section" aria-labelledby="facts-{{ block_id|default:'p' }}">
+  <div class="x-wrap">
+    <h2 id="facts-{{ block_id|default:'p' }}" class="x-kicker">{{ value.heading }}</h2>
+    <dl class="x-crossgrid x-facts">
+      {% for f in value.facts %}
+      <div>
+        <dt class="x-label">{{ f.label }}</dt>
+        <dd><span class="x-facts__big">{{ f.big }}</span>{{ f.text }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% if value.link.href %}<p class="x-facts__more"><a class="x-arrow" href="{{ value.link.href }}">{{ value.link.label }}</a></p>{% endif %}
+  </div>
+</section>

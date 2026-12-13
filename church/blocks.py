@@ -24,7 +24,10 @@ class LinkValue(blocks.StructValue):
             url = page.url
             if url:
                 return url
-        return self.get("url") or ""
+        url = (self.get("url") or "").strip()
+        if url.startswith(("/", "#", "https://", "http://", "mailto:", "tel:")) and not url.startswith("//") and "\\" not in url:
+            return url
+        return ""
 
 
 class LinkBlock(blocks.StructBlock):
@@ -347,6 +350,7 @@ class ButtonBlock(LinkBlock):
 class ContentStreamBlock(blocks.StreamBlock):
     paragraph = blocks.RichTextBlock(features=PROSE_FEATURES, icon="pilcrow", label="Text",
                                      template="church/blocks/paragraph.html",
+                                     preview_template="church/blocks/preview_prose.html",
                                      preview_value="<p>Thanks for taking a moment to let us greet you.</p>",
                                      description="Paragraphs, headings, lists and links.")
     image = FigureBlock()

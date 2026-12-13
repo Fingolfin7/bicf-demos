@@ -1,6 +1,7 @@
 import logging
 
 from django.conf import settings
+from django.core.cache import cache
 
 from django.db import connection
 from django.http import HttpResponse
@@ -25,6 +26,10 @@ def restrict(get_response):
     from django.contrib.auth.views import redirect_to_login
 
     def middleware(request):
+        if settings.STAGING and request.path == "/review/" and request.method == "POST":
+            key = "review:tries"
+            if not cache.add(key, 1, 60) and cache.incr(key) > 30:
+                return HttpResponse("Please wait a minute and try again.", status=429)
         if (settings.STAGING and request.path not in {
             "/healthz/", "/robots.txt", "/tasks/tick/", "/sw.js", "/review/", "/logout/",
         } and not request.user.is_authenticated):

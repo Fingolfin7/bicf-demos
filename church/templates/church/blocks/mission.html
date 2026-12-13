@@ -1,0 +1,12 @@
+<section class="x-section x-section--blue" aria-labelledby="mission-{{ block_id|default:'p' }}">
+  <div class="x-wrap x-mission">
+    <h2 id="mission-{{ block_id|default:'p' }}" class="x-label">{{ value.label }}</h2>
+    <p class="x-mission__text">{% firstof value.text crossroads.settings.mission %}</p>
+    {% if value.points %}
+    <ul class="x-mission__list" role="list">
+      {% for point in value.points %}<li><span class="x-plus" aria-hidden="true"></span>{{ point }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if value.link.href %}<a class="x-arrow x-arrow--light" href="{{ value.link.href }}">{{ value.link.label }}</a>{% endif %}
+  </div>
+</section>

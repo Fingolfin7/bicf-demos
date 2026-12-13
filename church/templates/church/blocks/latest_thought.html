@@ -1,0 +1,13 @@
+{% load wagtailcore_tags %}{% if thought %}
+<section class="x-section" aria-labelledby="thought-{{ block_id|default:'p' }}">
+  <div class="x-wrap x-thought">
+    {% if thought.scripture %}<blockquote class="x-thought__verse">{{ thought.scripture }}</blockquote>{% endif %}
+    <div>
+      <p class="x-label">{{ value.label }}</p>
+      <h2 id="thought-{{ block_id|default:'p' }}" class="x-h3"><a href="{% pageurl thought %}">{{ thought.title }}</a></h2>
+      <p>{{ thought.excerpt }}</p>
+      {% if value.link.href %}<a class="x-arrow" href="{{ value.link.href }}">{{ value.link.label }}</a>{% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}

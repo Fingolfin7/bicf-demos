@@ -4,6 +4,7 @@ Models are imported inside functions because blocks.py (imported by models.py)
 uses these helpers too.
 """
 
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -14,6 +15,17 @@ from django.utils import timezone
 
 PRAGUE = ZoneInfo("Europe/Prague")
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def friendly_time(value):
+    """'17:00' -> '5 pm', '09:30' -> '9:30 am'. Anything else is returned unchanged."""
+    m = re.match(r"^(\d{1,2}):(\d{2})$", str(value or "").strip())
+    if not m:
+        return value
+    hour, minute = int(m.group(1)), m.group(2)
+    suffix = "pm" if hour >= 12 else "am"
+    h12 = 12 if hour % 12 == 0 else hour % 12
+    return f"{h12} {suffix}" if minute == "00" else f"{h12}:{minute} {suffix}"
 
 
 def prague_today():
@@ -63,7 +75,7 @@ def signup_events(upcoming_only=False):
     if Event is None:
         return []
     try:
-        qs = Event.objects.all()
+        qs = Event.objects.filter(is_published=True, status=Event.Status.SCHEDULED)
         if upcoming_only:
             qs = qs.filter(starts_at__gte=timezone.now())
         return list(qs.order_by("starts_at").only("slug", "title", "starts_at"))
