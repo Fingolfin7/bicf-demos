@@ -29,6 +29,7 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(next_page="/review/"), name="logout"),
     path("staff/privacy/", privacy.desk, name="privacy_desk"),
     path("staff/retention/", views.retention_dashboard, name="retention_dashboard"),
+    path("staff/test-email/", views.test_email, name="test_email"),
     path("staff/", admin.site.urls),
     path("admin/", include(wagtailadmin_urls)),
     path("documents/", include(wagtaildocs_urls)),

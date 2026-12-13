@@ -20,6 +20,37 @@ from wagtail.models import Page, ReferenceIndex, Site
 from .models import PrivacyLog, Scheduler, Upload
 
 
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "HEAD", "POST"])
+def test_email(request):
+    from events import inbox, services
+    from events.models import Notification
+
+    if not inbox.allowed(request.user):
+        raise Http404
+    if request.method == "POST":
+        raw = request.POST.get("slot", "")
+        if not raw.isascii() or not raw.isdigit() or len(raw) > 18:
+            return HttpResponse("Choose a sample event option.", status=400)
+        try:
+            inbox.book(request.user, int(raw))
+        except services.RegistrationError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Test booking created. Check the email status below.")
+        return redirect("test_email")
+    slots = [slot for slot in inbox.choices() if slot.event.registration_open()
+             and not slot.event.questions.filter(is_active=True, required=True).exists()]
+    recent = Notification.objects.filter(
+        registration__inbox_test=True, kind__in=("confirmation", "cancellation")
+    ).select_related("event", "registration__slot").order_by("-pk")[:10]
+    return render(request, "admin/test_email.html", {
+        **admin.site.each_context(request), "title": "Test a confirmation email",
+        "slots": slots, "recent": recent,
+    })
+
+
 @user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/review/")
 @never_cache
 @csrf_protect

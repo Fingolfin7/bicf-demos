@@ -15,7 +15,13 @@ Crossroads runs on Django 5.2, Wagtail 7.4 and TypeScript. The [staging website]
 * Superusers can limit access to a sheet under [Staff → Events](https://bicf-staging.onrender.com/staff/events/event/) by selecting its organizers. With no assignments, ordinary sheets allow anyone with attendee permission. Sensitive sheets require an assignment as well as that permission, so only superusers can see their entries until organizers are assigned.
 * **Event organizers** use `/organizer/events/` for totals, registrations, failed notices and CSV/XLSX exports. Staff with this group can retry failed notifications at `/staff/events/notification/`. Never store exports in Git. Remove group access or deactivate departing users. Editors do not automatically get organizer access.
 
-Brevo receives a fictional recipient and greeting, inactive booking links, and the event details for sandbox validation. A successful sandbox submission never delivers an email. Visitors use the links on their own receipt to manage a test booking.
+For public signups, Brevo receives a fictional recipient and greeting, inactive booking links, and the event details for sandbox validation. A successful sandbox submission never delivers an email. Visitors use the links on their own receipt to manage a test booking.
+
+### Private confirmation test
+
+The owner can open [Test a confirmation email](https://bicf-staging.onrender.com/staff/test-email/) and choose an open sample option. This reserves one place under a random fictional address. The owner should cancel through the email to release it. Only this booking’s confirmation and cancellation go to a real inbox. Other notices, including reminders, still use sandbox mode. Never put a real address on a public signup.
+
+Delivery requires the BICF staging hostname and a private `BICF_TEST_RECIPIENT` setting that matches both the verified Brevo sender and an active superuser. Removing that setting disables delivery. The page accepts no recipient field. No change to the shared Brevo sender is needed.
 
 ## Privacy pilot
 
@@ -55,7 +61,7 @@ For the deployed smoke test, install the optional Playwright Python package and 
 
 The dedicated Neon Free project is weathered-frog-67965275. The Frankfurt Render Free web service is srv-dcet66c0916s73944k20. Auto-deploy is off. Push reviewed commits to main, check GitHub CI, run `render deploys create srv-dcet66c0916s73944k20 --confirm` and inspect `render deploys list srv-dcet66c0916s73944k20`. Render runs build.sh and start.sh. Startup applies migrations. Seed and role commands are explicit operations, separate from restarts. A fresh database also needs the default Wagtail site's hostname set to bicf-staging.onrender.com and port 443. Check /healthz/, the private routes, CMS and both visitor links after deployment. Allow time for cold starts.
 
-Render supplies RENDER_EXTERNAL_HOSTNAME. Keep BICF_STAGING=1 and set SECRET_KEY and the dedicated TLS DATABASE_URL privately in Render. The Django email backend discards mail. The events outbox uses a local simulation without credentials. With dedicated BREVO_API_KEY and BREVO_SENDER_EMAIL values, requests always use [Brevo sandbox mode](https://developers.brevo.com/docs/using-sandbox-mode). Sent status means simulation or sandbox acceptance only. Retries reuse a [provider idempotency key](https://developers.brevo.com/docs/heterogenous-versions-batch-emails) and a unique local outbox record. Review ambiguous failures before any future live retry. Provider deduplication has a limited time window.
+Render supplies RENDER_EXTERNAL_HOSTNAME. Keep BICF_STAGING=1 and set SECRET_KEY and the dedicated TLS DATABASE_URL privately in Render. The Django email backend discards mail. The events outbox uses a local simulation without credentials. With dedicated BREVO_API_KEY and BREVO_SENDER_EMAIL values, ordinary requests use [Brevo sandbox mode](https://developers.brevo.com/docs/using-sandbox-mode). For ordinary signups, Sent means simulation or sandbox acceptance only. Retries reuse a [provider idempotency key](https://developers.brevo.com/docs/heterogenous-versions-batch-emails) and a unique local outbox record. Review ambiguous failures before any future live retry. Provider deduplication has a limited time window.
 
 The hourly GitHub workflow invokes /tasks/tick/ using a dedicated BICF_STAGING_TICK Actions secret. Only its SHA-256 digest is stored in the Scheduler table. Rotate both together. A tick expires 24-hour offers, offers released places in queue order, schedules reminders within 48 hours and processes retries. Timing depends on Actions and cold starts. Check the workflow run history. The equivalent local command is `python manage.py process_notifications`.
 

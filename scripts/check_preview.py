@@ -13,7 +13,7 @@ def check_private_routes(context):
         "/admin/", "/staff/", "/admin/pages/3/view_draft/", "/admin/pages/3/edit/preview/",
         "/admin/pages/3/revisions/1/view/", "/organizer/events/", "/organizer/events/church-weekend/",
         "/organizer/events/church-weekend/export.xlsx", "/organizer/events/church-weekend/export.csv",
-        "/admin/signup-sheets/", "/admin/signup-sheets/add/", "/staff/privacy/", "/staff/retention/",
+        "/admin/signup-sheets/", "/admin/signup-sheets/add/", "/staff/privacy/", "/staff/retention/", "/staff/test-email/",
         "/uploads/original_images/ya-market.webp", "/documents/1/example.pdf", "/media/bicf/ya-market.webp",
     ):
         response = context.request.get(BASE + path, max_redirects=0)

@@ -67,7 +67,7 @@ def _paragraphs(event, days):
         "Please do not share health details, faith matters or prayer requests here.",
         f"Access is limited to {_audience(event)}. The services that host this website store it for us.",
         f"Automatic deletion is scheduled for {days} day{plural} after {after}.",
-        "No real email is sent from this test site.",
+        "No real email is sent for public signups on this test site.",
         "Canceling your place uses the link on your receipt and does not delete your details. "
         "To ask for a copy or for deletion, see the privacy page.",
     )

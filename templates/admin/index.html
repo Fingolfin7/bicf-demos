@@ -1,6 +1,13 @@
 {% extends "admin/index.html" %}
+{% load inbox_tools %}
 {% block content %}
 {% if user.is_superuser %}
+{% can_send_test user as can_test_mail %}
+{% if can_test_mail %}
+<div class="module"><h2>Event emails</h2>
+  <p><a href="{% url 'test_email' %}">Send a sample confirmation to my inbox</a></p>
+</div>
+{% endif %}
 <div class="module">
   <h2>Privacy</h2>
   <p><a href="{% url 'privacy_desk' %}">Find, export or erase records</a></p>

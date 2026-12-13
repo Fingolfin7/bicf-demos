@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div style="max-width: 42rem">
+  <p>This makes a sample booking and sends one real confirmation to your verified inbox. The attendee list will show a fictional name and address.</p>
+  <p>Open the email and use the cancellation link. Confirming on the next page releases the place and sends a cancellation email to the same inbox.</p>
+  {% if slots %}
+  <form method="post">
+    {% csrf_token %}
+    <label for="slot">Sample event and option</label>
+    <select name="slot" id="slot" style="display:block; max-width:100%; margin: .75rem 0" required>
+      <option value="">Choose a sample booking</option>
+      {% for slot in slots %}
+        <option value="{{ slot.pk }}">{{ slot.event.title }} — {{ slot.label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="button">Send me a confirmation</button>
+  </form>
+  {% else %}<p>No open samples without required custom questions are available.</p>{% endif %}
+  <h2>Recent tests</h2>
+  <p>Sent means Brevo accepted the message. Check your inbox or spam folder for delivery.</p>
+  <ul>
+    {% for item in recent %}
+      <li>{{ item.created_at }} — {{ item.event.title }}, {{ item.registration.slot.label }} — {{ item.get_kind_display }} ({{ item.get_status_display }})</li>
+    {% empty %}<li>No test emails yet.</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}

@@ -6,7 +6,7 @@
 <section class="signup signup--result">
   {% if done %}
     <h1>Your registration is canceled</h1>
-    <p>You're no longer signed up for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong>. No email is sent in this preview.</p>
+    <p>You're no longer signed up for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong>.{% if not registration.inbox_test %} No email is sent in this preview.{% endif %}</p>
     <p><a href="{% url 'events:signup' event.slug %}">Sign up again</a></p>
   {% elif registration.is_active %}
     <h1>Cancel your registration?</h1>
