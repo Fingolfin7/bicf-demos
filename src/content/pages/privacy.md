@@ -1,20 +1,18 @@
 ---
 title: Privacy
-summary: What we collect, why, and how long we keep it. In short, as little as possible.
+summary: This private preview is for testing with fictional details only.
 ---
 
-This website does not use cookies, analytics or any tracking. Fonts and images are served from our own site, so visiting it tells no one else that you were here.
+## Signing in
 
-## Forms
+This site uses essential cookies to keep you signed in and protect forms. The installed app saves an offline page with Sunday directions. Sign out of the preview on shared devices.
 
-When you send a message through the contact form, we receive your name, email address and message so that we can reply. We delete messages after twelve months.
+## Contact and prayer requests
 
-Prayer requests are emailed straight to our prayer team and are never stored on the website.
+These forms are closed on staging. Please do not enter real names, messages or prayer requests.
 
-## Sign-up sheets
+## Test signups
 
-When you sign up for something, we keep your name and email address until the event is over, so the organiser can contact you. The sign-up sheet on the website shows how many places are taken, never who took them.
+Use a fictional name and an address ending in @example.test. The staging database stores the details you enter, your selected event and option, consent, time and registration status. Authorized organizers can view and export test registrations. Email delivery is simulated.
 
-## Your rights
-
-You can ask to see, correct or delete anything we hold about you. Write to we-are@bicf.cz. The full policy is on our [organizational information](../organizational-information/) page.
+Canceling a signup releases a place or removes you from the waitlist. The test record remains in the database until an administrator deletes it. Ask the person who gave you access to remove any details you submitted by mistake.

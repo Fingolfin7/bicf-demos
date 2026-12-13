@@ -78,7 +78,7 @@ def signup_events(upcoming_only=False):
         qs = Event.objects.filter(is_published=True, status=Event.Status.SCHEDULED)
         if upcoming_only:
             qs = qs.filter(starts_at__gte=timezone.now())
-        return list(qs.order_by("starts_at").only("slug", "title", "starts_at"))
+        return list(qs.order_by("starts_at").only("slug", "title", "starts_at", "is_sample"))
     except DatabaseError:
         return []
 

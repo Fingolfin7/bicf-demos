@@ -41,6 +41,7 @@
       <div class="x-sheets">
         {% for su in signups %}
         <a class="x-sheet" href="{{ su.slug|signup_url }}">
+          {% if su.is_sample %}<span class="x-sample">Sample event</span>{% endif %}
           <h3>{{ su.title }}</h3>
           {% if su.starts_at %}<p>{{ su.starts_at|prague|date:"l j F" }}</p>{% endif %}
           <p class="x-sheet__left">Sign up</p>
