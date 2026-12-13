@@ -1,0 +1,34 @@
+{% comment %}Read-only rendering of the public signup form. There is no <form> element and every control is disabled, so nothing can be submitted.{% endcomment %}
+{% with event=preview.event form=preview.form %}
+<div class="sheet-preview">
+  <p class="sheet-preview__banner">Preview only. This is how the public sheet will look; it cannot be submitted. Times are Prague time.</p>
+  {% if event.is_template %}<p class="sheet-badge sheet-badge--template">Template: never published</p>{% endif %}
+  {% if event.is_sample %}<p class="sheet-badge sheet-badge--sample">Sample event – not a real registration</p>{% endif %}
+  <h3 class="sheet-preview__title">{{ event.title }}</h3>
+  <p>{% include "events/builder/_date.html" with sheet=event %}{% if event.location %}<br>{{ event.location }}{% endif %}</p>
+  {% if event.intro %}<p>{{ event.intro|linebreaksbr }}</p>{% elif event.summary %}<p>{{ event.summary|linebreaksbr }}</p>{% endif %}
+  {% if event.is_canceled %}<p class="sheet-field__error">This event has been canceled.</p>{% endif %}
+
+  <fieldset class="sheet-preview__form" disabled>
+    <legend class="w-sr-only">Signup form preview</legend>
+    <fieldset class="sheet-preview__group">
+      <legend>{{ form.slot.label }}</legend>
+      {% for radio in form.slot %}
+        <div class="sheet-field--checkbox">{{ radio.tag }}<label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+      {% empty %}
+        <p>No active slots yet.</p>
+      {% endfor %}
+      {% for s in preview.slots %}{% if s.note %}<p class="sheet-field__help"><strong>{{ s.label }}:</strong> {{ s.note }}</p>{% endif %}{% endfor %}
+    </fieldset>
+    {% include "events/builder/_field.html" with field=form.name %}
+    {% include "events/builder/_field.html" with field=form.email %}
+    {% include "events/builder/_field.html" with field=form.phone %}
+    {% include "events/builder/_field.html" with field=form.notes %}
+    {% for field in form.extra_questions %}
+      {% include "events/builder/_field.html" with field=field %}
+    {% endfor %}
+    {% include "events/builder/_field.html" with field=form.consent %}
+    <p><span class="button" aria-disabled="true">Sign up</span> <span class="sheet-field__help">(disabled in preview)</span></p>
+  </fieldset>
+</div>
+{% endwith %}

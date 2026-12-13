@@ -1,0 +1,28 @@
+{% comment %}One slot or question row. `kind` is "slot" or "question".{% endcomment %}
+<li class="sheet-row{% if form.DELETE.value %} is-removed{% endif %}" data-row>
+  <fieldset class="sheet-row__box">
+    <legend class="sheet-row__legend">{% if kind == "slot" %}Slot{% else %}Question{% endif %}<span class="sheet-row__name" data-row-name>{% if form.label.value %}: {{ form.label.value }}{% endif %}</span></legend>
+    {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+    {% for error in form.non_field_errors %}<p class="sheet-field__error" role="alert">{{ error }}</p>{% endfor %}
+    <div class="sheet-row__fields">
+      {% include "events/builder/_field.html" with field=form.label wrap="data-row-label" %}
+      {% if kind == "slot" %}
+        {% include "events/builder/_field.html" with field=form.note %}
+        {% include "events/builder/_field.html" with field=form.capacity %}
+        {% include "events/builder/_field.html" with field=form.waitlist_enabled %}
+      {% else %}
+        {% include "events/builder/_field.html" with field=form.kind %}
+        {% include "events/builder/_field.html" with field=form.choices wrap="data-choices-field" %}
+        {% include "events/builder/_field.html" with field=form.help_text %}
+        {% include "events/builder/_field.html" with field=form.required %}
+      {% endif %}
+      {% include "events/builder/_field.html" with field=form.is_active %}
+      {% include "events/builder/_field.html" with field=form.position wrap="data-position-field" %}
+    </div>
+    <div class="sheet-row__actions">
+      <button type="button" class="button button-small button-secondary" data-move="-1" hidden>Move up</button>
+      <button type="button" class="button button-small button-secondary" data-move="1" hidden>Move down</button>
+      <span class="sheet-row__remove">{{ form.DELETE }}<label for="{{ form.DELETE.id_for_label }}">Remove</label></span>
+    </div>
+  </fieldset>
+</li>

@@ -1,0 +1,122 @@
+/* Signup sheet builder inside the Wagtail admin. Uses Wagtail's colour tokens
+   (with fallbacks) so light, dark and high-contrast admin themes keep working. */
+
+.sheet-builder {
+  --sheet-border: var(--w-color-border-furniture, #c8c8c8);
+  --sheet-muted: var(--w-color-text-label-menus-default, #5c5c5c);
+  --sheet-surface: var(--w-color-surface-page, #fff);
+  --sheet-alt: var(--w-color-surface-menus, #f6f6f8);
+  --sheet-critical: var(--w-color-text-error, #cd4444);
+  --sheet-focus: var(--w-color-focus, #00b0b1);
+  max-width: 60rem;
+  padding-bottom: 2rem;
+}
+
+/* Admin button styles set display; keep script-only controls hidden until enabled. */
+.sheet-builder [hidden] { display: none !important; }
+
+.sheet-nav { margin: 1rem 0; display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; }
+
+.sheet-section { margin: 1.5rem 0; }
+.sheet-section > h2 { margin-bottom: .5rem; }
+.sheet-section:focus { outline: 3px solid var(--sheet-focus); outline-offset: 4px; }
+
+.sheet-grid { display: grid; gap: 0 1.25rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+
+/* ---------- fields ---------- */
+.sheet-field { margin: 0 0 1rem; }
+.sheet-field > label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.sheet-field input:not([type="checkbox"]):not([type="radio"]),
+.sheet-field select,
+.sheet-field textarea { width: 100%; max-width: 100%; box-sizing: border-box; min-height: 2.75rem; font-size: 1rem; }
+.sheet-field input:disabled { opacity: .75; cursor: not-allowed; }
+.sheet-field--checkbox { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; margin: 0 0 .75rem; }
+.sheet-field--checkbox > label { font-weight: 400; margin: 0; flex: 1 1 0; min-width: 0; }
+.sheet-field--checkbox input { width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; flex: none; }
+.sheet-field--checkbox .sheet-field__help,
+.sheet-field--checkbox .sheet-field__error { flex-basis: 100%; }
+.sheet-field__help { color: var(--sheet-muted); font-size: .875rem; margin: .25rem 0 0; }
+.sheet-field__required { color: var(--sheet-critical); }
+.sheet-field__error { color: var(--sheet-critical); font-weight: 600; margin: .25rem 0 0; }
+.sheet-field--error input, .sheet-field--error select, .sheet-field--error textarea { border-color: var(--sheet-critical); }
+
+.sheet-summary {
+  border: 2px solid var(--sheet-critical); border-radius: .375rem; padding: .75rem 1rem; margin: 1rem 0;
+}
+.sheet-summary h2 { font-size: 1.125rem; margin: 0; }
+.sheet-summary:focus { outline: 3px solid var(--sheet-focus); outline-offset: 2px; }
+
+/* ---------- slot / question rows ---------- */
+.sheet-rows { list-style: none; margin: 0 0 1rem; padding: 0; }
+.sheet-row { margin: 0 0 .75rem; }
+.sheet-row__box {
+  border: 1px solid var(--sheet-border); border-radius: .5rem; padding: .75rem 1rem 0; margin: 0;
+  background: var(--sheet-surface); min-width: 0;
+}
+.sheet-row__legend { font-weight: 700; padding: 0 .25rem; }
+.sheet-row__name { font-weight: 400; }
+.sheet-row__fields { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.sheet-row__actions {
+  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
+  border-top: 1px solid var(--sheet-border); padding: .5rem 0; margin-top: .25rem;
+}
+.sheet-row__remove { margin-left: auto; display: inline-flex; align-items: center; gap: .375rem; }
+.sheet-row__remove input { width: 1.25rem; height: 1.25rem; }
+.sheet-row [data-move][aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.sheet-row.is-removed .sheet-row__box { background: var(--sheet-alt); border-style: dashed; }
+.sheet-row.is-removed .sheet-row__fields { display: none; }
+.sheet-row.is-removed .sheet-row__legend { text-decoration: line-through; }
+.sheet-row.is-removed .sheet-row__remove label::after { content: " (will be removed when you save)"; font-weight: 600; }
+/* Position numbers are a no-JavaScript fallback; the move buttons replace them. */
+.is-enhanced [data-position-field] { display: none; }
+
+/* ---------- actions ---------- */
+.sheet-actions {
+  position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .5rem;
+  padding: .75rem 0; background: var(--sheet-surface); border-top: 1px solid var(--sheet-border);
+}
+
+/* ---------- badges ---------- */
+.sheet-badges { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
+.sheet-badge {
+  display: inline-block; border: 1px solid currentColor; border-radius: 1rem; padding: .05rem .55rem;
+  font-size: .8125rem; font-weight: 600; line-height: 1.5; margin: 0;
+}
+p.sheet-badge { margin: 0 0 .5rem; }
+.sheet-badge--live { color: #00754a; }
+.sheet-badge--template { color: #5b2d90; border-style: double; border-width: 3px; }
+.sheet-badge--sample { color: #8a4b00; border-style: dashed; }
+.sheet-badge--canceled { color: var(--sheet-critical); }
+
+/* ---------- list ---------- */
+.sheet-table { width: 100%; }
+.sheet-table th[scope="row"] { font-weight: 400; }
+.sheet-table th[scope="row"] a { font-weight: 700; }
+.sheet-table code { font-size: .8125rem; }
+.sheet-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+.sheet-links a { display: inline-block; padding: .25rem 0; }
+
+/* ---------- preview ---------- */
+.sheet-preview {
+  border: 2px dashed var(--sheet-border); border-radius: .5rem; padding: 1rem; background: var(--sheet-alt);
+}
+.sheet-preview__banner { font-weight: 700; margin-top: 0; }
+.sheet-preview__title { font-size: 1.5rem; margin: .25rem 0; }
+.sheet-preview__form { border: 0; padding: 0; margin: 1rem 0 0; min-width: 0; }
+.sheet-preview__group { border: 1px solid var(--sheet-border); border-radius: .375rem; padding: .75rem 1rem; margin: 0 0 1rem; }
+.sheet-preview__group > legend { font-weight: 700; padding: 0 .25rem; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 40rem) {
+  .sheet-row__box { padding: .5rem .75rem 0; }
+  .sheet-row__remove { margin-left: 0; }
+  .sheet-actions .button { flex: 1 1 auto; text-align: center; }
+  .sheet-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .sheet-table tr { display: block; border-bottom: 1px solid var(--sheet-border); padding: .5rem 0; }
+  .sheet-table th[scope="row"], .sheet-table td { display: block; padding: .25rem 0; border: 0; }
+  .sheet-table td::before { content: attr(data-label) ": "; font-weight: 600; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-builder * { transition: none !important; }
+}

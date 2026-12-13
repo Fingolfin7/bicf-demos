@@ -1,0 +1,11 @@
+{% if field.field.widget.input_type == "checkbox" %}
+<div class="sheet-field sheet-field--checkbox{% if field.errors %} sheet-field--error{% endif %}"{% if wrap %} {{ wrap }}{% endif %}>
+  {{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+{% else %}
+<div class="sheet-field{% if field.errors %} sheet-field--error{% endif %}"{% if wrap %} {{ wrap }}{% endif %}>
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="sheet-field__required" aria-hidden="true"> *</span>{% endif %}</label>
+  {{ field }}
+{% endif %}
+  {% if field.help_text %}<p class="sheet-field__help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="sheet-field__error">{{ error }}</p>{% endfor %}
+</div>

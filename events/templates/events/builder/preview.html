@@ -1,0 +1,11 @@
+{% extends "events/builder/base.html" %}
+{% block titletag %}Preview {{ event.title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Preview" subtitle=event.title icon="view" %}
+  <div class="nice-padding sheet-builder">
+    <p class="sheet-nav"><a href="{% url 'signup_sheets_index' %}">← All signup sheets</a> · <a href="{% url 'signup_sheets_edit' event.pk %}">Edit this sheet</a> · {% include "events/builder/_badges.html" with sheet=event %}</p>
+    <section class="sheet-section" aria-label="Public sheet preview">
+      {% include "events/builder/_preview.html" %}
+    </section>
+  </div>
+{% endblock %}
