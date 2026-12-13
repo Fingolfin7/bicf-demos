@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Install the app | {{ crossroads.settings.short_name }}{% endblock %}
+{% block content %}
+<header class="x-pagehead">
+  <div class="x-pagehead__text">
+    <p class="x-label">On your phone</p>
+    <h1>BICF on your home screen</h1>
+    <p>Keep Sunday times, directions and event signups one tap away. Install directly from your browser.</p>
+  </div>
+</header>
+
+<section class="x-section x-section--top" aria-labelledby="install-now-title">
+  <div class="x-wrap">
+    <div class="bicf-get">
+      <img src="{% static 'pwa/icon-192.png' %}" width="96" height="96" alt="">
+      <div>
+        <h2 class="x-h3" id="install-now-title">Install BICF</h2>
+        <p role="status" data-install-status>If no Install button appears here, follow the steps for your phone below.</p>
+        <button type="button" class="x-btn" data-install hidden>Install BICF</button>
+      </div>
+    </div>
+
+    <div class="bicf-guide">
+      <article class="x-card" data-platform="android" aria-labelledby="install-android-title">
+        <p class="x-label">Chrome <span class="bicf-yours">Your phone</span></p>
+        <h2 class="x-h3" id="install-android-title">Android</h2>
+        <ol class="bicf-steps" role="list">
+          <li><span>Open this page in <strong>Chrome</strong>.</span></li>
+          <li><span>Tap the <strong>⋮</strong> menu in the top right.</span></li>
+          <li><span>Choose <strong>Install and create shortcut</strong>, <strong>Install app</strong> or <strong>Add to Home screen</strong>, depending on your Chrome version.</span></li>
+          <li><span>Tap <strong>Install</strong>. BICF then appears with your other apps.</span></li>
+        </ol>
+      </article>
+      <article class="x-card" data-platform="ios" aria-labelledby="install-iphone-title">
+        <p class="x-label">Safari <span class="bicf-yours">Your phone</span></p>
+        <h2 class="x-h3" id="install-iphone-title">iPhone</h2>
+        <ol class="bicf-steps" role="list">
+          <li><span>Open this page in <strong>Safari</strong>.</span></li>
+          <li><span>Tap <strong>Share</strong> <svg class="bicf-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11M6 6l4-4 4 4M5 9H3v9h14V9h-2"/></svg>. If it’s hidden, open the Page Menu first.</span></li>
+          <li><span>Scroll down and choose <strong>Add to Home Screen</strong>.</span></li>
+          <li><span>If you see <strong>Open as Web App</strong>, turn it on. Then tap <strong>Add</strong>.</span></li>
+        </ol>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="x-section x-section--tint" aria-labelledby="install-notes-title">
+  <div class="x-wrap">
+    <h2 class="x-h2" id="install-notes-title">Good to know</h2>
+    <div class="bicf-notes">
+      <section aria-labelledby="install-offline-title">
+        <h3 id="install-offline-title"><span class="x-plus" aria-hidden="true"></span>Offline</h3>
+        <p>With no connection, the app still shows our Sunday time, address and walking directions.</p>
+        <p>Reconnect to check the latest schedule, join a waitlist, sign up or change a booking.</p>
+      </section>
+      <section aria-labelledby="install-staging-title">
+        <h3 id="install-staging-title"><span class="x-plus" aria-hidden="true"></span>Staging preview</h3>
+        <p>This is a test version of the BICF site and it may ask you to sign in. Sign in using your browser before you install.</p>
+        <p>You may need to sign in again when you first open the app. When you're finished, tap <strong>Sign out of preview</strong> at the bottom of the page.</p>
+      </section>
+      <section aria-labelledby="install-browsers-title">
+        <h3 id="install-browsers-title"><span class="x-plus" aria-hidden="true"></span>Browser tips</h3>
+        <ul>
+          <li>From a message or email, choose <strong>Open in browser</strong> and use a regular tab.</li>
+          <li>For more help, see the <a href="https://support.google.com/chrome/answer/9658361?hl=en&amp;co=GENIE.Platform%3DAndroid">Chrome guide</a> or the <a href="https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios">Safari guide</a>.</li>
+        </ul>
+      </section>
+    </div>
+    <p class="bicf-back"><a class="x-arrow" href="{{ crossroads.links.home }}">Back to the homepage</a></p>
+  </div>
+</section>
+{% endblock %}

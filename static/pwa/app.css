@@ -1,5 +1,27 @@
 .bicf-install,.bicf-session{margin-block:1rem;font-size:1rem;line-height:1.55;text-align:left}
-.bicf-install summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
+.bicf-install p{margin:0 0 .75rem}
 .bicf-install button,.bicf-session button{font:inherit;background:transparent;color:inherit;cursor:pointer;border:1px solid currentColor;padding:.45rem .8rem}
+[data-install][hidden]{display:none}
 #offline-warning{position:fixed;inset:auto 0 0;background:#182a42;color:#fff;z-index:2000;padding:1rem;text-align:center}
-@media(display-mode:standalone){.bicf-install{display:none}}
+@media(display-mode:standalone){[data-install]{display:none!important}}
+
+/* /install/ */
+.bicf-get{display:flex;flex-wrap:wrap;gap:clamp(18px,3vw,32px);align-items:flex-start;background:#fff;padding:clamp(20px,3vw,36px);border-left:clamp(6px,1vw,10px) solid var(--blue);margin-bottom:clamp(28px,4vw,48px)}
+.bicf-get img{width:clamp(64px,14vw,96px);height:auto;border-radius:22%;box-shadow:0 10px 24px rgb(24 42 66/.18)}
+.bicf-get>div{flex:1 1 16rem}
+.bicf-get .x-h3{margin-bottom:8px}
+.bicf-get p{margin:0 0 16px;max-width:52ch}
+.bicf-guide,.bicf-notes{display:grid;gap:clamp(16px,2.4vw,32px);grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))}
+.bicf-yours{display:none;margin-left:8px;padding:2px 7px;background:var(--blue);color:#fff;letter-spacing:.08em}
+[data-yours]{order:-1;border-top-color:var(--blue-deep)}
+[data-yours] .bicf-yours{display:inline-block}
+.bicf-steps{counter-reset:step;list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.bicf-steps li{counter-increment:step;display:grid;grid-template-columns:2.25rem 1fr;gap:14px;align-items:start}
+.bicf-steps li::before{content:counter(step);display:grid;place-items:center;height:2.25rem;background:var(--blue-deep);color:#fff;font-weight:800}
+.bicf-steps span{padding-top:.3rem}
+.bicf-icon{width:1.1em;height:1.1em;vertical-align:-.15em;fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bicf-notes>section{border-top:3px solid var(--ink);padding-top:18px}
+.bicf-notes h3{display:flex;align-items:center;gap:12px;margin:0 0 .6em;font-size:1.35rem;font-weight:800;font-stretch:82%}
+.bicf-notes p{margin:0 0 .9em}
+.bicf-notes ul{margin:0;padding-left:1.1em;display:grid;gap:8px}
+.bicf-back{margin:clamp(32px,5vw,56px) 0 0}

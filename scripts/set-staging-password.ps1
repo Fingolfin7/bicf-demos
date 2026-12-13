@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 Push-Location (Split-Path -Parent $PSScriptRoot)
 $previous = $env:DATABASE_URL
 try {
-    $env:DATABASE_URL = (neon connection-string --project-id weathered-frog-67965275 --no-analytics 2>$null | Out-String).Trim()
+    $env:DATABASE_URL = (neon connection-string --project-id weathered-frog-67965275 --database-name neondb --no-analytics 2>$null | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $env:DATABASE_URL -notmatch '^postgres(ql)?://') {
         throw 'Sign in to the Neon CLI for the BICF project first.'
     }

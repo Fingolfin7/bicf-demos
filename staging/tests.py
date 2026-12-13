@@ -10,6 +10,11 @@ from .storage import DatabaseStorage
 
 
 class StagingTests(TestCase):
+    def test_mobile_guide(self):
+        response = self.client.get("/install/")
+        for label in ("Android", "iPhone", "Chrome", "Safari", "Add to Home Screen", "Open as Web App", "site.webmanifest"):
+            self.assertContains(response, label)
+
     def test_storage(self):
         storage = DatabaseStorage()
         name = storage.save("images/test.jpg", ContentFile(b"test"))
@@ -24,7 +29,7 @@ class StagingTests(TestCase):
 
     @override_settings(STAGING=True)
     def test_gate(self):
-        for url in ("/", "/admin/", "/uploads/images/abc.jpg", "/staff/"):
+        for url in ("/", "/install/", "/admin/", "/uploads/images/abc.jpg", "/staff/"):
             response = self.client.get(url)
             self.assertTrue(response.url.startswith("/review/"))
             self.assertIn("noindex", response["X-Robots-Tag"])
