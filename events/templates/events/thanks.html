@@ -25,7 +25,11 @@
 
   {% if offer_token %}<p><a href="{% url 'events:offer' offer_token %}">Review offer</a></p>{% endif %}
   {% if cancel_token %}<p><a href="{% url 'events:cancel' cancel_token %}">Cancel registration</a></p>{% endif %}
+  {% if event.standalone %}
+  <p>Responses close {{ event.closes_at|date:"j F Y, H:i" }} (Prague time).</p>
+  {% else %}
   <p><time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time>{% if event.location %}, {{ event.location }}{% endif %}</p>
   <p><a href="{% url 'events:calendar' event.slug %}">Add to calendar (.ics)</a> · <a href="{{ google_calendar_url }}" rel="noopener" target="_blank">Google Calendar</a></p>
+  {% endif %}
 </section>
 {% endblock %}

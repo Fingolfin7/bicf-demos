@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
+from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
 from django.urls import reverse
 from django.utils.html import format_html
@@ -76,6 +77,22 @@ class EventAdmin(admin.ModelAdmin):
         ("Text", {"fields": ("summary", "intro", "description", "image")}),
     )
 
+    def get_fieldsets(self, request, obj=None):
+        fields = super().get_fieldsets(request, obj)
+        if request.user.is_superuser:
+            return (*fields, ("Attendee access", {"fields": ("organizers",)}))
+        return fields
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        if db_field.name == "organizers":
+            from django.contrib.auth import get_user_model
+            kwargs["queryset"] = get_user_model().objects.filter(
+                Q(groups__permissions__codename="view_attendees") |
+                Q(user_permissions__codename="view_attendees") |
+                Q(assigned_sheets__isnull=False)
+            ).distinct()
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
+
     @admin.display(description="Attendees")
     def attendee_link(self, obj):
         return format_html('<a href="{}">Attendee list</a>', reverse("events:organizer_event", args=[obj.slug]))
@@ -99,8 +116,17 @@ class EventAdmin(admin.ModelAdmin):
                 messages.info(request, f"{count} simulated change notices queued.")
 
 
+class ScopedAttendeeAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        from .views import organizer_events_for
+        qs = super().get_queryset(request)
+        if not request.user.has_perm("events.view_attendees"):
+            return qs.none()
+        return qs.filter(event__in=organizer_events_for(request.user))
+
+
 @admin.register(Registration)
-class RegistrationAdmin(admin.ModelAdmin):
+class RegistrationAdmin(ScopedAttendeeAdmin):
     list_display = ("name", "email", "event", "slot", "status", "created_at")
     list_filter = ("status", "event")
     search_fields = ("name", "email")
@@ -123,7 +149,7 @@ class RegistrationAdmin(admin.ModelAdmin):
 
 
 @admin.register(Notification)
-class NotificationAdmin(admin.ModelAdmin):
+class NotificationAdmin(ScopedAttendeeAdmin):
     list_display = ("kind", "status", "event", "attempts", "created_at", "sent_at", "short_error")
     list_filter = ("status", "kind", "event")
     search_fields = ("to_email",)

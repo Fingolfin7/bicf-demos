@@ -1,7 +1,6 @@
 import csv
 import io
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
@@ -13,7 +12,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from . import conf, ics, services, tokens
 from .forms import RegistrationForm
-from .models import Event, Notification, Registration
+from .models import Answer, Event, Notification, Registration
 
 R = Registration.Status
 
@@ -24,7 +23,16 @@ def _private(response):
 
 
 def _public_event(slug):
-    return get_object_or_404(Event, slug=slug, is_published=True)
+    return get_object_or_404(Event, slug=slug, is_published=True, is_template=False)
+
+
+def _calendar_url(event):
+    """Standalone forms have a closing deadline, not a date to put in a calendar."""
+    return None if event.standalone else ics.google_calendar_url(event)
+
+
+def _questions(event):
+    return list(event.questions.filter(is_active=True).order_by("position", "id"))
 
 
 # ---------------------------------------------------------------- public
@@ -35,10 +43,11 @@ def _public_event(slug):
 def signup(request, slug):
     event = _public_event(slug)
     slots = services.availability(event)
+    questions = _questions(event)
     is_open = event.registration_open()
     error = None
     if request.method == "POST" and is_open:
-        form = RegistrationForm(request.POST, slots=slots)
+        form = RegistrationForm(request.POST, slots=slots, questions=questions)
         if form.is_valid():
             d = form.cleaned_data
             try:
@@ -51,11 +60,12 @@ def signup(request, slug):
                     notes=d["notes"],
                     consent=d["consent"],
                     submission_key=d["submission_key"],
+                    answers=form.answers(),
                 )
             except services.RegistrationError as exc:
                 error = str(exc)
                 slots = services.availability(event)
-                form = RegistrationForm(request.POST, slots=slots)
+                form = RegistrationForm(request.POST, slots=slots, questions=questions)
                 is_open = event.registration_open()
             else:
                 url = reverse("events:thanks", args=[event.slug])
@@ -68,14 +78,13 @@ def signup(request, slug):
                 token = tokens.make(result.registration, tokens.THANKS)
                 return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else ""))
     else:
-        form = RegistrationForm(slots=slots)
+        form = RegistrationForm(slots=slots, questions=questions)
     status = 400 if (request.method == "POST" and (error or form.errors)) else 200
     return render(
         request,
         "events/signup.html",
         {"event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
-         "read_only": settings.STAGING and not request.user.is_authenticated,
-         "google_calendar_url": ics.google_calendar_url(event)},
+         "google_calendar_url": _calendar_url(event)},
         status=status,
     )
 
@@ -93,7 +102,7 @@ def thanks(request, slug):
         "cancel_token": tokens.make(reg, tokens.CANCEL) if owns and reg.is_active else None,
         "offer_token": tokens.make(reg, tokens.OFFER) if owns and reg.status == R.OFFERED else None,
         "event": event, "registration": reg, "duplicate": request.GET.get("dup") == "1",
-        "google_calendar_url": ics.google_calendar_url(event),
+        "google_calendar_url": _calendar_url(event),
     }))
 
 
@@ -139,6 +148,8 @@ def offer(request, token):
 @require_safe
 def calendar(request, slug):
     event = _public_event(slug)
+    if event.standalone:
+        raise Http404
     response = HttpResponse(ics.build_ics(event), content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{event.slug}.ics"'
     return response
@@ -169,13 +180,31 @@ def organizer_only(view):
     return login_required(permission_required(PERM, raise_exception=True)(never_cache(view)))
 
 
+def organizer_events_for(user):
+    """Events this organizer may see. Templates are never listed. An event with
+    assigned organizers is visible only to them (and superusers); an event without
+    assignments stays visible to everyone holding the organizer permission."""
+    events = Event.objects.filter(is_template=False)
+    if user.is_superuser:
+        return events
+    # Subqueries rather than joins, so per-event counts are never multiplied.
+    assigned = Event.objects.filter(organizers__isnull=False).values("pk")
+    mine = Event.objects.filter(organizers=user).values("pk")
+    return events.filter(~Q(pk__in=assigned) | Q(pk__in=mine))
+
+
+def _organizer_event(request, slug):
+    return get_object_or_404(organizer_events_for(request.user), slug=slug)
+
+
 @organizer_only
 def organizer_events(request):
-    events = Event.objects.annotate(
+    visible = organizer_events_for(request.user)
+    events = visible.annotate(
         confirmed=Count("registrations", filter=Q(registrations__status=R.CONFIRMED)),
         waiting=Count("registrations", filter=Q(registrations__status__in=[R.WAITLISTED, R.OFFERED])),
     )
-    failed = Notification.objects.filter(status=Notification.Status.FAILED).count()
+    failed = Notification.objects.filter(status=Notification.Status.FAILED, event__in=visible.values("pk")).count()
     return _private(render(request, "events/organizer/event_list.html", {"events": events, "failed": failed}))
 
 
@@ -207,70 +236,110 @@ def _email_status(regs):
     return regs
 
 
+def question_columns(event):
+    """``[(key, header)]``: current questions by position, then removed questions that
+    still have stored answers. Columns are identified by the question key, so renaming
+    or reordering a question never mixes up answers."""
+    columns = {str(q.key): q.label + ("" if q.is_active else " (hidden)")
+               for q in event.questions.order_by("position", "id")}
+    removed = {}
+    for key, label in (Answer.objects.filter(registration__event=event)
+                       .order_by("registration__created_at", "id").values_list("field_key", "label")):
+        key = str(key)
+        if key not in columns:
+            removed[key] = f"{label} (removed)"  # latest snapshot label wins
+    columns.update(removed)
+    return list(columns.items())
+
+
+def _attach_answers(regs, columns):
+    for reg in regs:
+        values = {str(a.field_key): a.value for a in reg.answers.all()}
+        reg.answer_cells = [values.get(key, "") for key, _label in columns]
+    return regs
+
+
 @organizer_only
 def organizer_event(request, slug):
-    event = get_object_or_404(Event, slug=slug)
-    regs = event.registrations.select_related("slot").order_by("slot__position", "slot_id", "created_at", "id")
+    event = _organizer_event(request, slug)
+    regs = (event.registrations.select_related("slot").prefetch_related("answers")
+            .order_by("slot__position", "slot_id", "created_at", "id"))
     status = request.GET.get("status")
     if status in R.values:
         regs = regs.filter(status=status)
-    regs = _email_status(list(regs))
+    columns = question_columns(event)
+    regs = _attach_answers(_email_status(list(regs)), columns)
     failed = Notification.objects.filter(event=event, status=Notification.Status.FAILED).select_related("registration")
     return _private(render(request, "events/organizer/event_detail.html", {
         "event": event, "slots": _slot_totals(event), "registrations": regs,
         "statuses": R.choices, "status": status, "failed_notifications": failed,
+        "question_headers": [label for _key, label in columns],
     }))
 
 
 EXPORT_HEADERS = ["Slot", "Status", "Name", "Email", "Phone", "Notes", "Registered (Prague)",
                   "Canceled (Prague)", "Consent", "Email status", "Registration ID"]
 
+_FORMULA_START = ("=", "+", "-", "@", "＝", "＋", "－", "＠")
+
 
 def _safe(value):
-    """Prevent spreadsheet formula injection."""
-    value = "" if value is None else str(value)
-    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
+    """Prevent spreadsheet formula injection. Control characters that spreadsheets
+    reject or ignore are removed first, so they cannot hide a leading formula sign."""
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    value = ILLEGAL_CHARACTERS_RE.sub("", "" if value is None else str(value))
+    return "'" + value if value.lstrip().startswith(_FORMULA_START) or value.startswith(("\t", "\r", "\n")) else value
 
 
-def _export_rows(event):
+def _export_table(event):
+    """Headers and rows (unescaped) including one column per custom question."""
     tz = conf.local_tz()
     fmt = lambda dt: dt.astimezone(tz).strftime("%Y-%m-%d %H:%M") if dt else ""
-    regs = _email_status(list(event.registrations.select_related("slot").order_by("slot__position", "slot_id", "created_at")))
-    for r in regs:
-        yield [r.slot.label, r.get_status_display(), r.name, r.email, r.phone, r.notes,
-               fmt(r.created_at), fmt(r.canceled_at), "yes" if r.consent else "no",
-               r.email_status, str(r.public_id)]
+    columns = question_columns(event)
+    regs = list(event.registrations.select_related("slot").prefetch_related("answers")
+                .order_by("slot__position", "slot_id", "created_at", "id"))
+    regs = _attach_answers(_email_status(regs), columns)
+    rows = [
+        [r.slot.label, r.get_status_display(), r.name, r.email, r.phone, r.notes,
+         fmt(r.created_at), fmt(r.canceled_at), "yes" if r.consent else "no",
+         r.email_status, str(r.public_id)] + r.answer_cells
+        for r in regs
+    ]
+    return EXPORT_HEADERS + [label for _key, label in columns], rows
 
 
 @organizer_only
 def organizer_export(request, slug, fmt):
-    event = get_object_or_404(Event, slug=slug)
+    event = _organizer_event(request, slug)
+    if fmt not in ("csv", "xlsx"):
+        raise Http404
     filename = f"{event.slug}-attendees-{timezone.localdate():%Y%m%d}"
+    headers, rows = _export_table(event)
     if fmt == "csv":
         buf = io.StringIO()
         buf.write("﻿")  # Excel-friendly UTF-8
         writer = csv.writer(buf)
-        writer.writerow(EXPORT_HEADERS)
-        for row in _export_rows(event):
+        writer.writerow([_safe(v) for v in headers])
+        for row in rows:
             writer.writerow([_safe(v) for v in row])
         response = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
         return _private(response)
-    if fmt == "xlsx":
-        from openpyxl import Workbook
 
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Attendees"
-        ws.append(EXPORT_HEADERS)
-        for row in _export_rows(event):
-            ws.append([_safe(v) for v in row])
-        buf = io.BytesIO()
-        wb.save(buf)
-        response = HttpResponse(
-            buf.getvalue(),
-            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        response["Content-Disposition"] = f'attachment; filename="{filename}.xlsx"'
-        return _private(response)
-    raise Http404
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Attendees"
+    ws.append([_safe(v) for v in headers])
+    for row in rows:
+        ws.append([_safe(v) for v in row])
+    buf = io.BytesIO()
+    wb.save(buf)
+    response = HttpResponse(
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}.xlsx"'
+    return _private(response)

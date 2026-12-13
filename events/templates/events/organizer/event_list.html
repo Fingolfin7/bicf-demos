@@ -10,13 +10,13 @@
     <p class="notice notice--error" role="alert">{{ failed }} email{{ failed|pluralize }} failed to send. Open an event to see which, or retry them in the admin under Notifications.</p>
   {% endif %}
   <table class="organizer__table">
-    <thead><tr><th scope="col">Event</th><th scope="col">Date (Prague)</th><th scope="col">Confirmed</th><th scope="col">Waitlist / offered</th><th scope="col">Status</th></tr></thead>
+    <thead><tr><th scope="col">Event or form</th><th scope="col">Date or deadline (Prague)</th><th scope="col">Confirmed</th><th scope="col">Waitlist / offered</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% timezone "Europe/Prague" %}
     {% for e in events %}
       <tr>
-        <td><a href="{% url 'events:organizer_event' e.slug %}">{{ e.title }}</a>{% if e.is_sample %} <small>(sample)</small>{% endif %}</td>
-        <td>{{ e.starts_at|date:"Y-m-d H:i" }}</td>
+        <td><a href="{% url 'events:organizer_event' e.slug %}">{{ e.title }}</a>{% if e.standalone %} <small>(form)</small>{% endif %}{% if e.is_sample %} <small>(sample)</small>{% endif %}</td>
+        <td>{% if e.standalone %}closes {{ e.closes_at|date:"Y-m-d H:i" }}{% else %}{{ e.starts_at|date:"Y-m-d H:i" }}{% endif %}</td>
         <td>{{ e.confirmed }}</td>
         <td>{{ e.waiting }}</td>
         <td>{{ e.get_status_display }}{% if not e.is_published %} (unpublished){% endif %}</td>

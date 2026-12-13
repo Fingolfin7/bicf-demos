@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.test import Client
 from django.core.files.images import ImageFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -37,14 +37,15 @@ class VisitorTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.get("/new-to-bicf/").status_code, 404)
 
-    def test_anonymous_signup_is_read_only(self):
+    def test_anonymous_signup_requires_csrf_and_signed_actions(self):
         make_site_tree()
         event, slot = make_event()
         url = reverse("events:signup", args=[event.slug])
         response = self.client.get(url)
         self.assertContains(response, slot.label)
-        self.assertNotContains(response, 'name="email"')
-        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertContains(response, 'name="email"')
+        self.assertEqual(Client(enforce_csrf_checks=True).post(url).status_code, 403)
+        self.assertEqual(self.client.post(url).status_code, 400)
         self.assertFalse(Registration.objects.exists())
-        self.client.force_login(get_user_model().objects.create_user(username="tester"))
-        self.assertContains(self.client.get(url), 'name="email"')
+        for path in (url + 'thanks/', '/signup/cancel/bad/', '/signup/offer/bad/'):
+            self.assertEqual(self.client.get(path).status_code, 404)

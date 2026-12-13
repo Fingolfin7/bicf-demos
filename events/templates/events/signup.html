@@ -1,61 +1,74 @@
 {% extends "base.html" %}
+{% load tz %}
 
-{% block title %}Sign up: {{ event.title }}{% endblock %}
+{% block title %}{% if event.standalone %}{{ event.title }}{% else %}Sign up: {{ event.title }}{% endif %}{% endblock %}
 
 {% block content %}
-<section class="signup">
+<section class="signup{% if event.standalone %} signup--standalone{% endif %}">
   <header class="signup__header">
     {% if event.is_sample %}<p class="badge badge--sample">Sample event – not a real registration</p>{% endif %}
     <h1>{{ event.title }}</h1>
-    <p class="signup__when">
-      <time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time>
-      {% if event.location %}<br>{{ event.location }}{% endif %}
-    </p>
+    {% if event.standalone %}
+      <p class="signup__when">
+        Responses close <time datetime="{{ event.closes_at|date:'c' }}">{% timezone "Europe/Prague" %}{{ event.closes_at|date:"l j F Y, H:i" }}{% endtimezone %}</time>
+        {% if event.location %}<br>{{ event.location }}{% endif %}
+      </p>
+    {% else %}
+      <p class="signup__when">
+        <time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time>
+        {% if event.location %}<br>{{ event.location }}{% endif %}
+      </p>
+    {% endif %}
     {% if event.intro %}<p>{{ event.intro }}</p>{% elif event.summary %}<p>{{ event.summary }}</p>{% endif %}
-    <p class="signup__calendar">
-      <a href="{% url 'events:calendar' event.slug %}">Add to calendar (.ics)</a> ·
-      <a href="{{ google_calendar_url }}" rel="noopener" target="_blank">Google Calendar</a>
-    </p>
+    {% if not event.standalone and google_calendar_url %}
+      <p class="signup__calendar">
+        <a href="{% url 'events:calendar' event.slug %}">Add to calendar (.ics)</a> ·
+        <a href="{{ google_calendar_url }}" rel="noopener" target="_blank">Google Calendar</a>
+      </p>
+    {% endif %}
   </header>
 
   {% if event.is_canceled %}
-    <p class="notice notice--error" role="alert">This event has been canceled.</p>
-  {% elif not is_open or read_only %}
-    {% if not is_open %}
-      <p class="notice" role="status">Registration for this event is closed.</p>
-    {% else %}
-      <p class="notice">This is a preview. Registration is open only to authorized testers.</p>
+    <p class="notice notice--error" role="alert">This {% if event.standalone %}form{% else %}event{% endif %} has been canceled.</p>
+  {% elif not is_open %}
+    <p class="notice" role="status">{% if event.standalone %}This form is closed.{% else %}Registration for this event is closed.{% endif %}</p>
+    {% if not event.standalone %}
+      <ul class="signup__slots">
+        {% for s in slots %}<li>{{ s.label }}{% if s.note %} – {{ s.note }}{% endif %}</li>{% endfor %}
+      </ul>
     {% endif %}
-    <ul class="signup__slots">
-      {% for s in slots %}<li>{{ s.label }}{% if s.note %} – {{ s.note }}{% endif %}</li>{% endfor %}
-    </ul>
   {% else %}
     <p class="notice notice--offline" data-requires-connection>
-      Registering needs an internet connection. If you are offline, your registration will not be sent.
+      Sending this form needs an internet connection. If you are offline, your registration will not be sent.
     </p>
     {% if error %}<p class="notice notice--error" role="alert">{{ error }}</p>{% endif %}
     {% if form.non_field_errors %}<div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
-    <p class="badge--sample">Preview only. Use fictional details and an address ending in @example.test. No email will be sent.</p>
+    <p class="badge--sample">Preview only. Use fictional details and an address ending in @example.test, for example ann@example.test. No email will be sent.</p>
     <form method="post" class="signup__form" novalidate>
       {% csrf_token %}
       {{ form.submission_key }}
 
-      <fieldset class="signup__options">
-        <legend>{{ form.slot.label }}</legend>
+      {% if event.standalone and form.single_slot %}
+        <input type="hidden" name="{{ form.slot.html_name }}" value="{{ form.single_slot }}">
         {% if form.slot.errors %}<div class="field-error" role="alert">{{ form.slot.errors }}</div>{% endif %}
-        {% for radio in form.slot %}
-          <div class="signup__option">
-            {{ radio.tag }}
-            <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
-          </div>
-        {% endfor %}
-        {% for s in slots %}{% if s.note %}<p class="signup__note"><strong>{{ s.label }}:</strong> {{ s.note }}</p>{% endif %}{% endfor %}
-        <p class="hint">If an option is full you'll join its waitlist. In this preview, check your receipt for offers.</p>
-      </fieldset>
+      {% else %}
+        <fieldset class="signup__options">
+          <legend>{{ form.slot.label }}</legend>
+          {% if form.slot.errors %}<div class="field-error" role="alert">{{ form.slot.errors }}</div>{% endif %}
+          {% for radio in form.slot %}
+            <div class="signup__option">
+              {{ radio.tag }}
+              <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+            </div>
+          {% endfor %}
+          {% for s in slots %}{% if s.note %}<p class="signup__note"><strong>{{ s.label }}:</strong> {{ s.note }}</p>{% endif %}{% endfor %}
+          <p class="hint">If an option is full you'll join its waitlist. In this preview, check your receipt for offers.</p>
+        </fieldset>
+      {% endif %}
 
       {% for field in form %}
-        {% if field.name in "name email phone notes" %}
+        {% if field.name == "name" or field.name == "email" or field.name == "phone" or field.name == "notes" %}
           <div class="field">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
@@ -63,6 +76,28 @@
           </div>
         {% endif %}
       {% endfor %}
+
+      {% if form.extra_questions %}
+        <div class="signup__questions">
+          {% for field in form.extra_questions %}
+            {% if field.field.kind == "checkbox" %}
+              <div class="field field--checkbox field--question">
+                {{ field }}
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} (optional){% endif %}</label>
+                {% if field.help_text %}<p class="hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                {% if field.errors %}<div class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+              </div>
+            {% else %}
+              <div class="field field--question field--{{ field.field.kind }}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} (optional){% endif %}</label>
+                {% if field.help_text %}<p class="hint" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+                {{ field }}
+                {% if field.errors %}<div class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
 
       <div class="field field--checkbox">
         {{ form.consent }}
@@ -74,7 +109,7 @@
         <label for="{{ form.website.id_for_label }}">Leave this empty</label>{{ form.website }}
       </div>
 
-      <button type="submit" class="button">Sign up</button>
+      <button type="submit" class="button">{% if event.standalone %}Send{% else %}Sign up{% endif %}</button>
     </form>
   {% endif %}
 </section>

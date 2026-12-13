@@ -13,19 +13,21 @@ def check_private_routes(context):
         "/admin/", "/staff/", "/admin/pages/3/view_draft/", "/admin/pages/3/edit/preview/",
         "/admin/pages/3/revisions/1/view/", "/organizer/events/", "/organizer/events/church-weekend/",
         "/organizer/events/church-weekend/export.xlsx", "/organizer/events/church-weekend/export.csv",
-        "/signup/church-weekend/thanks/", "/signup/cancel/not-a-token/", "/signup/offer/not-a-token/",
+        "/admin/signup-sheets/", "/admin/signup-sheets/add/",
         "/uploads/original_images/ya-market.webp", "/documents/1/example.pdf", "/media/bicf/ya-market.webp",
     ):
         response = context.request.get(BASE + path, max_redirects=0)
         assert response.status == 302 and response.headers["location"].startswith("/review/?next="), path
     assert context.request.post(BASE + "/tasks/tick/").status == 404
     signup = BASE + "/signup/church-weekend/"
-    assert context.request.post(signup, max_redirects=0).status in (302, 403)
+    assert context.request.post(signup, max_redirects=0).status == 403
+    for url in (signup + "thanks/", BASE + "/signup/cancel/not-a-token/", BASE + "/signup/offer/not-a-token/"):
+        assert context.request.get(url, max_redirects=0).status == 404
     availability = context.request.get(signup + "availability.json").json()
     assert set(availability) == {"event", "open", "canceled", "slots"}
     for slot in availability["slots"]:
         assert set(slot) == {"key", "label", "note", "capacity", "remaining", "full", "waitlist_enabled"}
-    print("Private routes, scheduler and read-only signup OK", flush=True)
+    print("Private routes, scheduler and signup safeguards OK", flush=True)
 
 
 def verify(browser, label, options):
@@ -65,7 +67,7 @@ def verify(browser, label, options):
     assert manifest.json()["start_url"] == "/"
     if label == "android":
         page.goto(BASE + "/signup/church-weekend/")
-        assert not page.locator('input[name="email"]').count()
+        assert page.locator('input[name="email"]').is_visible()
         context.set_offline(True)
         page.locator("#offline-warning").wait_for(state="visible")
         page.goto(BASE + "/visit/")

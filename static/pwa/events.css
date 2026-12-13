@@ -5,17 +5,26 @@
 .signup__calendar a,.signup--result a,.organizer a{color:var(--blue-deep);text-underline-offset:.2em}
 .signup__form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem}
 .signup__form>*{grid-column:1/-1}
-.signup__form .field:has(input[type=text],input[type=email]){grid-column:auto}
+.signup__form>.field:has(input[type=text],input[type=email]){grid-column:auto}
 .signup__options{min-width:0;border:0;padding:0;margin:0}
 .signup legend{margin:0 0 .75rem;padding:0}
 .signup__option,.signup .field--checkbox{display:flex;align-items:baseline;gap:1rem}
+.signup .field--checkbox{flex-wrap:wrap}
+.signup .field--checkbox>label{flex:1;min-width:0}
+.signup .field--checkbox>:is(.hint,.field-error){flex-basis:100%;margin:0}
 .signup__option{background:white;border-bottom:1px solid var(--line);padding-left:1rem}
 .signup__option:has(:checked){background:var(--blue-tint);box-shadow:inset 4px 0 var(--blue)}
 .signup__option label{padding:1rem 1rem 1rem 0;flex:1;cursor:pointer}
 .signup input[type=radio],.signup input[type=checkbox]{accent-color:var(--blue);width:1.2rem;height:1.2rem;flex-shrink:0;align-self:center}
 .signup__note,.signup .hint,.signup .notice--offline{font-size:.92rem;color:var(--ink-soft)}
 .signup .field:not(.field--checkbox) label{display:block;font-weight:650;margin-bottom:.3rem}
-.signup .field:not(.field--checkbox) :is(input,textarea),.organizer select{font:inherit;width:100%;padding:.75rem;border:1px solid #737981;background:white}
+.signup .field:not(.field--checkbox) .hint{margin:0 0 .4rem}
+.signup .field:not(.field--checkbox) :is(input,textarea,select),.organizer select{font:inherit;width:100%;padding:.75rem;border:1px solid #737981;background:white;min-height:2.9rem}
+.signup .field :is(input,textarea,select)[aria-invalid=true]{border-color:#951f1f;box-shadow:inset 3px 0 #951f1f}
+.signup__questions{display:grid;gap:1.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+.signup__questions .field--checkbox{background:white;padding:1rem;border-bottom:1px solid var(--line)}
+.signup__questions .field--checkbox:has(:checked){background:var(--blue-tint);box-shadow:inset 4px 0 var(--blue)}
+.signup__questions .field--date input,.signup__questions .field--number input{max-width:16rem}
 .signup button,.organizer button{font:inherit;font-weight:700;padding:.9em 1.5em;color:white;background:var(--blue-deep);border:0;cursor:pointer;justify-self:start}
 .signup button:hover,.organizer button:hover{background:var(--blue)}
 .signup .notice,.organizer .notice{padding:1rem;background:var(--blue-tint)}
@@ -23,6 +32,9 @@
 .badge--sample{display:inline-block;margin:0;background:#ffebc1;color:#503808;padding:.3em .65em;font-size:.95rem;font-weight:650}
 .organizer{width:min(100% - var(--gutter,20px)*2,80rem);overflow:auto}
 .organizer select{width:auto}.organizer table{border-collapse:collapse;width:100%;background:white;font-size:1rem}
-.organizer th,.organizer td{text-align:left;padding:.6rem;border-bottom:1px solid var(--line);min-width:6rem}
+.organizer th,.organizer td{text-align:left;padding:.6rem;border-bottom:1px solid var(--line);min-width:6rem;vertical-align:top}
 .organizer th{background:var(--blue-deep);color:white}
-@media(max-width:640px){.signup__form{grid-template-columns:1fr}.organizer table{display:block;overflow:auto}}
+.organizer__scroll{overflow-x:auto;max-width:100%}
+.organizer__scroll:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.organizer td.organizer__answer{white-space:pre-line;min-width:10rem;max-width:24rem}
+@media(max-width:640px){.signup__form{grid-template-columns:1fr}.signup__form>.field{grid-column:1/-1}.organizer table{display:block;overflow:auto}}

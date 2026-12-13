@@ -66,13 +66,13 @@ class StagingTests(TestCase):
         make_site_tree()
         for url in ("/admin/", "/admin/pages/", "/staff/", "/documents/1/file.pdf", "/media/file.jpg",
                     "/uploads/documents/file.pdf", "/uploads/original_images/file.jpg",
-                    "/signup/no-such-event/thanks/", "/signup/cancel/token/", "/signup/offer/token/",
+                    "/admin/signup-sheets/", "/admin/signup-sheets/add/",
                     "/organizer/events/", "/organizer/events/x/", "/organizer/events/x/export.csv"):
             for method in (self.client.get, self.client.head):
                 response = method(url)
                 self.assertGated(response)
                 self.assertPrivateHeaders(response)
-        for url in ("/", "/contact/", "/install/", "/signup/no-such-event/", "/uploads/images/a.jpg",
+        for url in ("/", "/contact/", "/install/", "/uploads/images/a.jpg",
                     "/signup/no-such-event/availability.json", "/healthz/"):
             for method in (self.client.post, self.client.put, self.client.delete, self.client.options):
                 self.assertGated(method(url))

@@ -16,6 +16,8 @@ def headers(get_response):
     def middleware(request):
         response = get_response(request)
         response["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+        if request.path.startswith("/signup/"):
+            response["Referrer-Policy"] = "origin"
         if not request.path.startswith("/static/"):
             response["Cache-Control"] = "private, no-store"
         return response
@@ -27,7 +29,8 @@ def headers(get_response):
 OPEN_VIEWS = frozenset({"review", "request_access", "logout", "tick"})  # any method; views do their own checks
 PUBLIC_VIEWS = frozenset({  # visitor reads only
     "wagtail_serve", "install", "crossroads", "sw", "favicon", "healthz", "robots",
-    "events:signup", "events:calendar", "events:availability",
+    "events:signup", "events:calendar", "events:availability", "events:thanks",
+    "events:cancel", "events:offer",
 })
 READ_METHODS = frozenset({"GET", "HEAD"})
 
@@ -35,6 +38,9 @@ READ_METHODS = frozenset({"GET", "HEAD"})
 def is_public(request, match):
     name = match.view_name if match else None
     if name in OPEN_VIEWS:
+        return True
+    if request.method == "POST" and name in {"events:signup", "events:cancel", "events:offer"}:
+        # CSRF runs first. The management views additionally verify a purpose-specific signature.
         return True
     if request.method not in READ_METHODS:
         return False
@@ -68,6 +74,10 @@ class StagingAccess:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
+        if request.method == "POST" and request.resolver_match.view_name == "events:signup":
+            # Bound anonymous test writes even when bots reset their cookies.
+            if too_many("signup:all", 90):
+                return HttpResponse("Please wait a minute and try again.", status=429)
         if not settings.STAGING or request.user.is_authenticated:
             return None
         if is_public(request, getattr(request, "resolver_match", None)):

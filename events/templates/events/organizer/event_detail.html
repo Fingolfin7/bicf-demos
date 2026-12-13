@@ -7,7 +7,7 @@
 <section class="organizer">
   <p><a href="{% url 'events:organizer_events' %}">← All events</a></p>
   <h1>{{ event.title }}</h1>
-  <p>{% include "events/_when.html" %}{% if event.location %} · {{ event.location }}{% endif %} · {{ event.get_status_display }}{% if event.is_sample %} · sample event{% endif %}</p>
+  <p>{% if event.standalone %}Form · closes {% timezone "Europe/Prague" %}{{ event.closes_at|date:"l j F Y, H:i" }}{% endtimezone %}{% else %}{% include "events/_when.html" %}{% endif %}{% if event.location %} · {{ event.location }}{% endif %} · {{ event.get_status_display }}{% if event.is_sample %} · sample event{% endif %}</p>
   <p>
     Download: <a href="{% url 'events:organizer_export' event.slug 'xlsx' %}">Excel (.xlsx)</a> ·
     <a href="{% url 'events:organizer_export' event.slug 'csv' %}">CSV</a>
@@ -42,8 +42,9 @@
     </select>
     <button type="submit" class="button">Filter</button>
   </form>
+  <div class="organizer__scroll" tabindex="0" role="region" aria-label="Registrations table">
   <table class="organizer__table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Slot</th><th scope="col">Status</th><th scope="col">Registered (Prague)</th><th scope="col">Email</th><th scope="col">Notes</th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Slot</th><th scope="col">Status</th><th scope="col">Registered (Prague)</th><th scope="col">Email</th><th scope="col">Notes</th>{% for header in question_headers %}<th scope="col" class="organizer__answer">{{ header }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% timezone "Europe/Prague" %}
     {% for r in registrations %}
@@ -51,13 +52,15 @@
         <td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.phone }}</td><td>{{ r.slot.label }}</td>
         <td>{{ r.get_status_display }}</td><td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
         <td>{% if r.email_failed %}<strong>Failed</strong>{% else %}{{ r.email_status }}{% endif %}</td>
-        <td>{{ r.notes }}</td>
+        <td class="organizer__answer">{{ r.notes }}</td>
+        {% for value in r.answer_cells %}<td class="organizer__answer">{{ value }}</td>{% endfor %}
       </tr>
     {% empty %}
-      <tr><td colspan="8">No registrations.</td></tr>
+      <tr><td colspan="{{ question_headers|length|add:8 }}">No registrations.</td></tr>
     {% endfor %}
     {% endtimezone %}
     </tbody>
   </table>
+  </div>
 </section>
 {% endblock %}
