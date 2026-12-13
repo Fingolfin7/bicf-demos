@@ -73,7 +73,9 @@ MEDIA_URL = "/uploads/"
 MEDIA_ROOT = BASE_DIR / "uploads"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 X_FRAME_OPTIONS = "SAMEORIGIN"
-SECURE_REFERRER_POLICY = "no-referrer"
+# Preserve the origin for Django's HTTPS form checks. Cross-site links send no referrer.
+SECURE_REFERRER_POLICY = "same-origin"
+WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = STAGING
 SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
 if STAGING:

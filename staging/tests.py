@@ -35,6 +35,7 @@ class StagingTests(TestCase):
             self.assertIn("noindex", response["X-Robots-Tag"])
             self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(self.client.get("/healthz/").status_code, 200)
+        self.assertEqual(self.client.get("/review/")["Referrer-Policy"], "same-origin")
         self.assertContains(self.client.get(reverse("review")), "Private preview")
 
     @override_settings(STAGING=True)

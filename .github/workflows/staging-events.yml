@@ -1,0 +1,21 @@
+name: Staging event reminders
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency: bicf-staging-events
+jobs:
+  process:
+    if: github.repository == 'Fingolfin7/bicf-demos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Process due reminders, waitlists and sandbox notifications
+        env:
+          TICK_KEY: ${{ secrets.BICF_STAGING_TICK }}
+        run: |
+          test -n "$TICK_KEY"
+          status=$(curl --silent --show-error --retry 2 --max-time 90 --output /dev/null --write-out '%{http_code}' \
+            -H "Authorization: Bearer $TICK_KEY" -X POST https://bicf-staging.onrender.com/tasks/tick/)
+          test "$status" = 204
