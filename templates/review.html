@@ -1,11 +1,31 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Private preview · BICF</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f7f6f1;color:#182a42;font:1rem/1.5 system-ui;display:grid;place-items:center;min-height:100svh}
-main{width:min(90vw,26rem);padding:2rem 0;border-top:6px solid #018cdd}h1{font-size:2.5rem;line-height:1.04;letter-spacing:-.05em}
-input,button{display:block;width:100%;font:inherit;padding:.75rem;border:1px solid #8593a2;border-radius:4px}button{background:#182a42;color:white;cursor:pointer}
-</style></head>
-<body><main><strong>BICF &nbsp; / &nbsp; BRNO</strong><h1>Private preview</h1>
-<p>Sign in to review the church website. Use fictional details for event signups.</p>
-<form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button>Sign in</button></form></main></body></html>
+{% extends "account_base.html" %}
+{% block title %}Volunteer sign in{% endblock %}
+{% block content %}
+<h1>Volunteer sign in</h1>
+<p class="lede">Sign in to edit the website or manage events. Everyone can <a href="/">browse the website</a> without an account.</p>
+{% if user.is_authenticated %}
+<p class="notice">You're signed in as <strong>{% firstof user.email user.get_username %}</strong>. Sign in below to switch accounts.</p>
+{% endif %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<ul class="errors" role="alert">{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+  <div class="field">
+    <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+    {{ form.username }}
+    <p class="help">{{ form.username.help_text }}</p>
+  </div>
+  <div class="field">
+    <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+    {{ form.password }}
+  </div>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button>Sign in</button>
+</form>
+<div class="panel">
+  <h2>Helping with the website or events?</h2>
+  <p><a href="{% url 'request_access' %}">Request access</a> with your email and a password. An administrator confirms who you are before turning your account on.</p>
+</div>
+<div class="panel small">
+  <h2>For administrators</h2>
+  <p>Approve or reject requests in <a href="{{ approvals_url }}">Staff admin › Account requests</a>.{% if pending_count %} <strong>{{ pending_count }} waiting.</strong>{% endif %} Superusers only.</p>
+</div>
+{% endblock %}

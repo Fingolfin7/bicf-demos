@@ -1,5 +1,5 @@
 # Choose a new password interactively in your own terminal. No values are displayed.
-param([ValidateSet("reviewer", "bicf-owner")] [string]$Account = "reviewer")
+param([ValidateSet("bicf-owner")] [string]$Account = "bicf-owner")
 $ErrorActionPreference = "Stop"
 Push-Location (Split-Path -Parent $PSScriptRoot)
 $previous = $env:DATABASE_URL
