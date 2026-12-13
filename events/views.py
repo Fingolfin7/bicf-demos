@@ -1,6 +1,7 @@
 import csv
 import io
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
@@ -8,7 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
 from . import conf, ics, services, tokens
 from .forms import RegistrationForm
@@ -30,7 +31,7 @@ def _public_event(slug):
 
 
 @never_cache
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["GET", "HEAD", "POST"])
 def signup(request, slug):
     event = _public_event(slug)
     slots = services.availability(event)
@@ -73,6 +74,7 @@ def signup(request, slug):
         request,
         "events/signup.html",
         {"event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
+         "read_only": settings.STAGING and not request.user.is_authenticated,
          "google_calendar_url": ics.google_calendar_url(event)},
         status=status,
     )
@@ -134,7 +136,7 @@ def offer(request, token):
     }))
 
 
-@require_GET
+@require_safe
 def calendar(request, slug):
     event = _public_event(slug)
     response = HttpResponse(ics.build_ics(event), content_type="text/calendar; charset=utf-8")
@@ -143,7 +145,7 @@ def calendar(request, slug):
 
 
 @never_cache
-@require_GET
+@require_safe
 def availability(request, slug):
     """Public availability without any personal data."""
     event = _public_event(slug)

@@ -1,13 +1,36 @@
 import hashlib
 from datetime import timedelta
 
+from django.conf import settings
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import CharField, Q
+from django.db.models.functions import Cast
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
-from django.db.models import Q
+from wagtail.images import get_image_model
+from wagtail.models import Page, ReferenceIndex, Site
 
 from .models import Scheduler, Upload
+
+
+def public_photo(request, path):
+    """Only serve web sizes used by pages currently public on this site."""
+    site = Site.find_for_request(request)
+    if site is None:
+        return False
+    image_model = get_image_model()
+    sizes = image_model.get_rendition_model().objects.filter(
+        file=path, filter_spec__in=["width-720|format-webp", "width-1200|format-webp"]
+    )
+    pages = Page.objects.live().public().descendant_of(site.root_page, inclusive=True)
+    return ReferenceIndex.objects.filter(
+        base_content_type=ContentType.objects.get_for_model(Page),
+        object_id__in=pages.values_list(Cast("pk", CharField()), flat=True),
+        to_content_type=ContentType.objects.get_for_model(image_model),
+        to_object_id__in=sizes.values_list(Cast("image_id", CharField()), flat=True),
+    ).exists()
 
 
 @require_safe
@@ -17,6 +40,8 @@ def image(request, path):
              "gif": "gif", "avif": "avif"}
     fmt = types.get(path.rsplit(".", 1)[-1].lower())
     if not fmt or not path.startswith(("images/", "original_images/", "avatar_images/")):
+        raise Http404
+    if settings.STAGING and not request.user.is_authenticated and not public_photo(request, path):
         raise Http404
     try:
         upload = Upload.objects.get(pk=path)

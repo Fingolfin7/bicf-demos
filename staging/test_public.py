@@ -1,0 +1,50 @@
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.files.images import ImageFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from wagtail.images import get_image_model
+from wagtail.models import PageViewRestriction
+
+from church.tests.utils import make_site_tree
+from events.models import Registration
+from events.tests.helpers import make_event
+
+
+@override_settings(STAGING=True)
+class VisitorTests(TestCase):
+    def test_only_live_public_web_photos(self):
+        page = make_site_tree()["about"]
+        source = settings.BASE_DIR / "public/media/bicf/ya-market.webp"
+        with source.open("rb") as fp:
+            photo = get_image_model().objects.create(title="Market", file=ImageFile(fp, name=source.name))
+        url = photo.get_rendition("width-720|format-webp").url
+        page.image = photo
+        draft = page.save_revision()
+        self.assertEqual(self.client.get(url).status_code, 404)
+        preview = reverse("wagtailadmin_pages:view_draft", args=[page.pk])
+        self.assertTrue(self.client.get(preview)["Location"].startswith("/review/"))
+        with self.captureOnCommitCallbacks(execute=True):
+            draft.publish()
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(photo.file.url).status_code, 302)
+        self.assertEqual(self.client.get(photo.get_rendition("width-150").url).status_code, 404)
+        restriction = PageViewRestriction.objects.create(page=page, restriction_type="login")
+        self.assertEqual(self.client.get(url).status_code, 404)
+        restriction.delete()
+        page.refresh_from_db()
+        page.unpublish()
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get("/new-to-bicf/").status_code, 404)
+
+    def test_anonymous_signup_is_read_only(self):
+        make_site_tree()
+        event, slot = make_event()
+        url = reverse("events:signup", args=[event.slug])
+        response = self.client.get(url)
+        self.assertContains(response, slot.label)
+        self.assertNotContains(response, 'name="email"')
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertFalse(Registration.objects.exists())
+        self.client.force_login(get_user_model().objects.create_user(username="tester"))
+        self.assertContains(self.client.get(url), 'name="email"')

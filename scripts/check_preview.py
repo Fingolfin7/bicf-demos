@@ -1,7 +1,6 @@
-"""Check both gated Render links in fresh Chromium contexts without sending forms to the church."""
+"""Test visitor access on Render in fresh signed-out Chromium contexts."""
 
 import os
-from getpass import getpass
 
 from playwright.sync_api import sync_playwright
 
@@ -9,23 +8,41 @@ BASE = "https://bicf-staging.onrender.com"
 GUIDE = "/install/"
 
 
-def verify(browser, label, options, password):
+def check_private_routes(context):
+    for path in (
+        "/admin/", "/staff/", "/admin/pages/3/view_draft/", "/admin/pages/3/edit/preview/",
+        "/admin/pages/3/revisions/1/view/", "/organizer/events/", "/organizer/events/church-weekend/",
+        "/organizer/events/church-weekend/export.xlsx", "/organizer/events/church-weekend/export.csv",
+        "/signup/church-weekend/thanks/", "/signup/cancel/not-a-token/", "/signup/offer/not-a-token/",
+        "/uploads/original_images/ya-market.webp", "/documents/1/example.pdf", "/media/bicf/ya-market.webp",
+    ):
+        response = context.request.get(BASE + path, max_redirects=0)
+        assert response.status == 302 and response.headers["location"].startswith("/review/?next="), path
+    assert context.request.post(BASE + "/tasks/tick/").status == 404
+    signup = BASE + "/signup/church-weekend/"
+    assert context.request.post(signup, max_redirects=0).status in (302, 403)
+    availability = context.request.get(signup + "availability.json").json()
+    assert set(availability) == {"event", "open", "canceled", "slots"}
+    for slot in availability["slots"]:
+        assert set(slot) == {"key", "label", "note", "capacity", "remaining", "full", "waitlist_enabled"}
+    print("Private routes, scheduler and read-only signup OK", flush=True)
+
+
+def verify(browser, label, options):
     context = browser.new_context(**options)
+    assert not context.cookies()
     page = context.new_page()
     page.set_default_timeout(90000)
     errors = []
     page.on("pageerror", lambda exc: errors.append(type(exc).__name__))
     page.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
     routes = ["/", GUIDE] if label == "desktop" else [GUIDE, "/"]
-    page.goto(BASE + routes[0])
-    assert page.url.startswith(BASE + "/review/?next=")
-    page.fill("#id_username", "reviewer")
-    page.fill("#id_password", password)
-    page.get_by_role("button", name="Sign in").click()
-    page.wait_for_url(BASE + routes[0])
     for route in routes:
-        if page.url != BASE + route:
-            page.goto(BASE + route)
+        response = page.goto(BASE + route)
+        assert response.status == 200 and not response.request.redirected_from and page.url == BASE + route
+        assert "noindex" in response.headers["x-robots-tag"]
+        assert "no-store" in response.headers["cache-control"]
+        assert not any(c["name"] == "sessionid" for c in context.cookies())
         page.wait_for_load_state("networkidle")
         assert page.locator("h1").count() == 1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -48,12 +65,15 @@ def verify(browser, label, options, password):
     assert manifest.json()["start_url"] == "/"
     if label == "android":
         page.goto(BASE + "/signup/church-weekend/")
+        assert not page.locator('input[name="email"]').count()
         context.set_offline(True)
         page.locator("#offline-warning").wait_for(state="visible")
         page.goto(BASE + "/visit/")
         assert "offline" in page.locator("h1").inner_text().lower()
         assert "Dusíkova" in page.locator("body").inner_text()
         context.set_offline(False)
+    if label == "desktop":
+        check_private_routes(context)
     cached = page.evaluate("""async () => (await Promise.all((await caches.keys()).map(
         async k => (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname)
     ))).flat()""")
@@ -63,11 +83,10 @@ def verify(browser, label, options, password):
 
 
 if __name__ == "__main__":
-    password = os.getenv("BICF_LOGIN") or getpass("Staging reviewer password: ")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("BICF_CHROMIUM"))
-        verify(browser, "android", pw.devices["Pixel 7"], password)
-        verify(browser, "ios", pw.devices["iPhone 13"], password)
-        verify(browser, "desktop", {"viewport": {"width": 1440, "height": 960}}, password)
+        verify(browser, "android", pw.devices["Pixel 7"])
+        verify(browser, "ios", pw.devices["iPhone 13"])
+        verify(browser, "desktop", {"viewport": {"width": 1440, "height": 960}})
         browser.close()
 

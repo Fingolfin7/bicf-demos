@@ -20,8 +20,12 @@
 
   {% if event.is_canceled %}
     <p class="notice notice--error" role="alert">This event has been canceled.</p>
-  {% elif not is_open %}
-    <p class="notice" role="status">Registration for this event is closed.</p>
+  {% elif not is_open or read_only %}
+    {% if not is_open %}
+      <p class="notice" role="status">Registration for this event is closed.</p>
+    {% else %}
+      <p class="notice">This is a preview. Registration is open only to authorized testers.</p>
+    {% endif %}
     <ul class="signup__slots">
       {% for s in slots %}<li>{{ s.label }}{% if s.note %} – {{ s.note }}{% endif %}</li>{% endfor %}
     </ul>
