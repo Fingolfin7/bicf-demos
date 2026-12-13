@@ -3,7 +3,7 @@
 <div style="max-width: 62rem">
   <p><a href="{% url 'privacy_desk' %}">Privacy requests</a> / <a href="{% url 'admin:events_event_changelist' %}">Sheet settings</a></p>
   <h2>Staging rules pending leadership review</h2>
-  <p>{% if staging %}The scheduled task checks for expired records hourly. Delays are possible.
+  <p>{% if staging %}Checks are scheduled hourly and when the BICF staging service starts. Delays are possible.
   {% if last_run %}Last successful check {{ last_run.created_at }}.{% else %}No completed check yet.{% endif %}
   {% else %}Automatic deletion is off outside staging.{% endif %} Opening this page only previews the next check.</p>
   <table>

@@ -316,10 +316,6 @@ def run_scheduler(now=None):
     offers = services.refresh_all_waitlists(now)
     reminders = services.queue_reminders(now)
     stats = process_outbox(now=now)
-    if conf.get("STAGING", False):
-        from staging.retention import cleanup
-        from staging.models import PrivacyLog
-        counts = cleanup(now=now, apply=True)
-        if not any(counts.values()):
-            PrivacyLog.objects.create(action="checked", counts=counts)
+    from staging.retention import automatic_cleanup
+    automatic_cleanup(now=now)  # skipped unless deletion is allowed here
     return {"offers": offers, "reminders": reminders, **stats}

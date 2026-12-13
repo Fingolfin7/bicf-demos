@@ -21,6 +21,7 @@ Model imports live inside functions so ``events.privacy`` can import ``registrat
 without an import cycle.
 """
 
+import os
 from datetime import timedelta
 
 from django.conf import settings
@@ -37,10 +38,18 @@ LOG_DAYS = 90
 MIN_REGISTRATION_DAYS = 1  # Event.retention_days validator minimum; 0/None fall back to the default
 BATCH = 200
 KEYS = ("registrations", "notifications", "contacts", "prayers", "requests", "logs")
+STAGING_HOST = "bicf-staging.onrender.com"
 
 
 class CleanupNotAllowed(RuntimeError):
     """Raised when deletion is requested outside staging."""
+
+
+def deletion_allowed():
+    """The one gate for every deleting run: STAGING, and on Render only the staging service."""
+    if not getattr(settings, "STAGING", False):
+        return False
+    return not os.getenv("RENDER") or getattr(settings, "HOST", None) == STAGING_HOST
 
 
 def registration_days(event):
@@ -246,8 +255,24 @@ def cleanup(*, now=None, apply=False):
         raise ValueError("now must be timezone-aware")
     if not apply:
         counts = _preview(now)
-    elif not getattr(settings, "STAGING", False):
+    elif not deletion_allowed():
         raise CleanupNotAllowed("Retention cleanup only deletes on staging. Nothing was changed.")
     else:
         counts = _apply(now)
     return {key: int(counts[key]) for key in KEYS}
+
+
+def automatic_cleanup(*, now=None, startup=False):
+    """Scheduler tick and startup fallback. Returns None, touching nothing, when not allowed.
+
+    Startup runs only on the staging hostname itself. An empty check is still logged so the
+    dashboard shows when retention last ran.
+    """
+    if not deletion_allowed() or (startup and getattr(settings, "HOST", None) != STAGING_HOST):
+        return None
+    from .models import PrivacyLog
+
+    counts = cleanup(now=now, apply=True)
+    if not any(counts.values()):
+        PrivacyLog.objects.create(action="checked", counts=counts)
+    return counts

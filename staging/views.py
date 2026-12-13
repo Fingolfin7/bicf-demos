@@ -27,7 +27,7 @@ from .models import PrivacyLog, Scheduler, Upload
 def retention_dashboard(request):
     from church.models import ContactMessage
     from events.models import Event
-    from .retention import cleanup
+    from .retention import cleanup, deletion_allowed
 
     if request.method == "POST":
         item = request.POST.get("resolve", "")
@@ -39,7 +39,7 @@ def retention_dashboard(request):
         return redirect("retention_dashboard")
     return render(request, "admin/retention.html", {
         **admin.site.each_context(request), "title": "Automatic deletion",
-        "due": cleanup(), "staging": settings.STAGING,
+        "due": cleanup(), "staging": deletion_allowed(),
         "last_run": PrivacyLog.objects.filter(action__in=["cleanup", "checked"]).order_by("-created_at").first(),
         "activity": PrivacyLog.objects.order_by("-created_at")[:12],
         "sheets": Event.objects.filter(is_template=False).order_by("title"),
