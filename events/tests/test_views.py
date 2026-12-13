@@ -160,8 +160,10 @@ class OrganizerViewTests(TestCase):
         signup(self.event, self.slot, name="Bob", email="b@example.test")
         signup(self.event, self.slot, name="Cara", email="c@example.test")
         self.detail = reverse("events:organizer_event", args=[self.event.slug])
-        self.user = User.objects.create_user("org", password="pw-12345-long")
-        self.organizer = User.objects.create_user("org2", password="pw-12345-long")
+        self.user = User.objects.create_user("org")
+        self.organizer = User.objects.create_user("org2")
+        for account in (self.user, self.organizer):
+            self.assertFalse(account.has_usable_password())
         self.organizer.user_permissions.add(Permission.objects.get(codename="view_attendees"))
 
     def test_anonymous_redirected_to_login(self):
@@ -211,7 +213,8 @@ class OrganizerViewTests(TestCase):
 @override_settings(**TEST_SETTINGS)
 class AdminTests(TestCase):
     def setUp(self):
-        self.admin = User.objects.create_superuser("admin", "admin@example.test", "pw-12345-long")
+        self.admin = User.objects.create_superuser("admin", "admin@example.test")
+        self.assertFalse(self.admin.has_usable_password())
         self.client.force_login(self.admin)
         self.event, self.slot = make_event(capacity=1)
         self.reg = signup(self.event, self.slot).registration

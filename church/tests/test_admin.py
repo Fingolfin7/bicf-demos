@@ -21,7 +21,8 @@ class RolesTests(TestCase):
         PrayerRequest.objects.create(request="Please pray")
 
     def user_in(self, group_name):
-        user = get_user_model().objects.create_user(username=group_name.replace(" ", ""), password="x-test-pass-123")
+        user = get_user_model().objects.create_user(username=group_name.replace(" ", ""))
+        self.assertFalse(user.has_usable_password())
         user.groups.add(AuthGroup.objects.get(name=group_name))
         self.client.force_login(user)
         return user
@@ -36,13 +37,15 @@ class RolesTests(TestCase):
         user = self.user_in("Contact inbox")
         self.assertTrue(user.has_perm("church.view_contactmessage"))
         self.assertFalse(user.has_perm("church.view_prayerrequest"))
-        prayer = get_user_model().objects.create_user(username="pray", password="x-test-pass-123")
+        prayer = get_user_model().objects.create_user(username="pray")
+        self.assertFalse(prayer.has_usable_password())
         prayer.groups.add(AuthGroup.objects.get(name="Prayer team"))
         self.assertTrue(prayer.has_perm("church.view_prayerrequest"))
         self.assertFalse(prayer.has_perm("church.view_contactmessage"))
 
     def test_editors_cannot_read_messages(self):
-        editor = get_user_model().objects.create_user(username="ed", password="x-test-pass-123")
+        editor = get_user_model().objects.create_user(username="ed")
+        self.assertFalse(editor.has_usable_password())
         editor.groups.add(AuthGroup.objects.get(name="Editors"))
         self.assertTrue(editor.has_perm("wagtailadmin.access_admin"))
         self.assertTrue(editor.has_perm("church.change_menusettings"))
