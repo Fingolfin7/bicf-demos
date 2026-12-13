@@ -10,7 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from . import conf
-from .models import Event, Notification, Registration, Slot
+from .models import Answer, Event, Notification, Registration, Slot
 
 logger = logging.getLogger(__name__)
 
@@ -157,7 +157,25 @@ def availability(event):
 # ---------------------------------------------------------------- register
 
 
-def register(*, event, slot_key, name, email, submission_key, consent, phone="", notes="", now=None):
+def _snapshot_answers(reg, answers):
+    questions = list(reg.event.questions.filter(is_active=True))
+    expected = {str(q.key) for q in questions}
+    if answers is None:
+        answers = {k: "" for k in expected}
+    if set(answers) != expected:
+        raise RegistrationError("This form has changed. Reload it and check the questions.")
+    rows = []
+    for q in questions:
+        value = answers[str(q.key)]
+        if (q.required and (not value or (q.kind == "checkbox" and value != "yes"))) or (
+            q.kind == "select" and value and value not in q.options
+        ):
+            raise RegistrationError("Please check your answers and try again.")
+        rows.append(Answer(registration=reg, field_key=q.key, label=q.label, kind=q.kind, value=value))
+    Answer.objects.bulk_create(rows)
+
+
+def register(*, event, slot_key, name, email, submission_key, consent, phone="", notes="", now=None, answers=None):
     now = now or timezone.now()
     email = (email or "").strip().lower()
     if not consent:
@@ -206,6 +224,7 @@ def register(*, event, slot_key, name, email, submission_key, consent, phone="",
                 created_at=now,
                 confirmed_at=now if status == R.CONFIRMED else None,
             )
+            _snapshot_answers(reg, answers)
             enqueue(K.CONFIRMATION if status == R.CONFIRMED else K.WAITLISTED, reg)
             return Result(reg, created=True)
     except IntegrityError:
@@ -294,6 +313,8 @@ def queue_reminders(now=None):
     regs = Registration.objects.filter(
         status=R.CONFIRMED,
         event__status=Event.Status.SCHEDULED,
+        event__standalone=False,
+        event__is_template=False,
         event__starts_at__gt=now,
         event__starts_at__lte=horizon,
     ).select_related("event")

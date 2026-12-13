@@ -7,6 +7,8 @@ never exposed through public pages, JSON or logs.
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
@@ -46,6 +48,12 @@ class Event(models.Model):
     )
     image = models.CharField(max_length=300, blank=True, help_text="Image path or URL.")
     is_published = models.BooleanField(default=True)
+    standalone = models.BooleanField(default=False, help_text="Use the start time as a signup deadline only.")
+    is_template = models.BooleanField(default=False)
+    organizers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name="assigned_sheets",
+        help_text="Leave blank for all event organizers. Selecting people limits access to those organizers and superusers.",
+    )
     is_sample = models.BooleanField(
         default=False, help_text="Sample/test event. Shown with a clear sample label."
     )
@@ -83,7 +91,7 @@ class Event(models.Model):
 
     def registration_open(self, now=None):
         now = now or timezone.now()
-        return self.is_published and not self.is_canceled and now < self.closes_at
+        return self.is_published and not self.is_template and not self.is_canceled and now < self.closes_at
 
     @property
     def local_starts_at(self):
@@ -113,6 +121,42 @@ class Slot(models.Model):
 
     def __str__(self):
         return f"{self.event} – {self.label}"
+
+
+class FormField(models.Model):
+    class Kind(models.TextChoices):
+        TEXT = "text", "Short text"
+        TEXTAREA = "textarea", "Long text"
+        SELECT = "select", "Dropdown"
+        CHECKBOX = "checkbox", "Checkbox"
+        DATE = "date", "Date"
+        NUMBER = "number", "Number"
+
+    event = models.ForeignKey(Event, related_name="questions", on_delete=models.CASCADE)
+    key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    label = models.CharField(max_length=160)
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.TEXT)
+    choices = models.TextField(blank=True, max_length=4000, help_text="For dropdowns, enter one choice per line.")
+    help_text = models.CharField(max_length=250, blank=True)
+    required = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["position", "pk"]
+
+    @property
+    def options(self):
+        return [s.strip() for s in self.choices.splitlines() if s.strip()]
+
+    def clean(self):
+        if self.kind == self.Kind.SELECT:
+            options = self.options
+            if not 1 <= len(options) <= 100 or len(set(options)) != len(options) or any(len(s) > 160 for s in options):
+                raise ValidationError({"choices": "Add 1 to 100 distinct choices of up to 160 characters, one per line."})
+
+    def __str__(self):
+        return self.label
 
 
 class Registration(models.Model):
@@ -169,6 +213,21 @@ class Registration(models.Model):
     @property
     def is_active(self):
         return self.status in self.ACTIVE
+
+
+class Answer(models.Model):
+    """Keep the original question even if its definition is renamed or removed."""
+    registration = models.ForeignKey(Registration, related_name="answers", on_delete=models.CASCADE)
+    field_key = models.UUIDField()
+    label = models.CharField(max_length=160)
+    kind = models.CharField(max_length=16)
+    value = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["registration", "field_key"], name="one_answer_per_question")
+        ]
 
 
 class Notification(models.Model):

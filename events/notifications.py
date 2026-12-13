@@ -156,7 +156,7 @@ def still_relevant(n, now):
     if n.kind == K.CANCELLATION:
         return s == R.CANCELED
     if n.kind == K.REMINDER:
-        return s == R.CONFIRMED and not event.is_canceled and event.starts_at > now
+        return s == R.CONFIRMED and not event.standalone and not event.is_canceled and event.starts_at > now
     if n.kind == K.EVENT_CHANGED:
         return s in Registration.ACTIVE and not event.is_canceled
     if n.kind == K.EVENT_CANCELED:
@@ -165,6 +165,8 @@ def still_relevant(n, now):
 
 
 def _when(event):
+    if event.standalone:
+        return event.closes_at.astimezone(conf.local_tz()).strftime("%A %d %B %Y, %H:%M (Prague time)")
     start = event.local_starts_at
     day = f"{start.strftime('%A')} {start.day} {start.strftime('%B %Y')}"
     if event.all_day:
@@ -206,7 +208,7 @@ def render(n):
         + "</div>"
     )
     attachments = []
-    if n.kind in (K.CONFIRMATION, K.EVENT_CHANGED, K.REMINDER, K.EVENT_CANCELED):
+    if not event.standalone and n.kind in (K.CONFIRMATION, K.EVENT_CHANGED, K.REMINDER, K.EVENT_CANCELED):
         attachments.append(("event.ics", ics.build_ics(event).encode("utf-8")))
     return Message(
         to=n.to_email,
