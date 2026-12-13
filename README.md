@@ -1,5 +1,7 @@
 # Brno International Christian Fellowship
 
+See the [deferred backend work](BACKEND-TODO.md) for outstanding decisions, code references and acceptance checks.
+
 Crossroads runs on Django 5.2, Wagtail 7.4 and TypeScript. The [staging website](https://bicf-staging.onrender.com/) and [mobile installation guide](https://bicf-staging.onrender.com/install/) are open to visitors. Staging is unindexed. Anyone with a link can see published pages and public photos. Keep personal contact details, private addresses and confidential information off published pages. Visitors can test signup sheets without creating an account. Use fictional details and addresses ending in @example.test for those tests. Contact and prayer submissions are disabled.
 
 ## Access and editing
