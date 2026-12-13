@@ -16,6 +16,7 @@
   <div class="field">
     <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
     {{ form.password }}
+    <p class="help"><a class="tap" href="{% url 'recovery_request' %}">Forgot password?</a></p>
   </div>
   <input type="hidden" name="next" value="{{ next }}">
   <button>Sign in</button>

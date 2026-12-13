@@ -36,7 +36,7 @@ from .models import PendingRequest
 ROLES = {"editor": "Editors", "organizer": "Event organizers"}
 
 # Never send people back to an account page after signing in.
-NO_RETURN = ("/review/", "/request-access/", "/logout/")
+NO_RETURN = ("/review/", "/request-access/", "/logout/", "/password-reset/")
 EMAIL_MAX = 150  # new accounts use the email as their username
 
 

@@ -1,0 +1,7 @@
+{% extends "account_base.html" %}
+{% block title %}Password changed{% endblock %}
+{% block content %}
+<h1>Password changed</h1>
+<p class="notice" role="status">Your new password is saved. Any other devices signed in to your account have been signed out.</p>
+<p><a class="tap" href="{% url 'review' %}">Sign in with your new password</a></p>
+{% endblock %}

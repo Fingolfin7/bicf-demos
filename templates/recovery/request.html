@@ -1,0 +1,15 @@
+{% extends "account_base.html" %}
+{% block title %}Reset your password{% endblock %}
+{% block content %}
+<h1>Reset your password</h1>
+<p class="lede">Enter the email you use to sign in. On this test site, only the verified site owner can receive a reset link. Other volunteers can ask their administrator for help.</p>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="field">
+    <label for="{{ form.email.id_for_label }}">Email</label>
+    {% if form.email.errors %}<ul class="errors" role="alert">{% for error in form.email.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    {{ form.email }}
+  </div>
+  <button>Send reset link</button>
+</form>
+<p class="small">Remembered it? <a class="tap" href="{% url 'review' %}">Back to sign in</a></p>
+{% endblock %}

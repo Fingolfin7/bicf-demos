@@ -18,6 +18,10 @@ def headers(get_response):
         response["X-Robots-Tag"] = "noindex, nofollow, noarchive"
         if request.path.startswith("/signup/"):
             response["Referrer-Policy"] = "origin"
+        if request.path.startswith("/password-reset/"):
+            # Never send reset URLs to other sites, whatever the global default becomes.
+            # (no-referrer would make browsers send "Origin: null" and fail Django's CSRF check.)
+            response["Referrer-Policy"] = "same-origin"
         if not request.path.startswith("/static/"):
             response["Cache-Control"] = "private, no-store"
         return response
@@ -26,13 +30,17 @@ def headers(get_response):
 
 # Staging gate. Anything not listed here requires a signed-in session, so new
 # routes stay private by default. Names are resolved URL view names.
-OPEN_VIEWS = frozenset({"review", "request_access", "logout", "tick"})  # any method; views do their own checks
+OPEN_VIEWS = frozenset({  # any method; views do their own checks
+    "review", "request_access", "logout", "tick",
+    "recovery_request", "recovery_sent", "recovery_confirm", "recovery_complete",
+})
 PUBLIC_VIEWS = frozenset({  # visitor reads only
     "wagtail_serve", "install", "crossroads", "sw", "favicon", "healthz", "robots",
     "events:signup", "events:calendar", "events:availability", "events:thanks",
     "events:cancel", "events:offer",
 })
 READ_METHODS = frozenset({"GET", "HEAD"})
+RESET_POSTS = 20  # per minute, all clients together
 
 
 def is_public(request, match):
@@ -70,6 +78,10 @@ class StagingAccess:
                 return HttpResponse("Please wait a minute and try again.", status=429)
             # Account requests create rows, so they are throttled everywhere, not just on staging.
             if request.path == "/request-access/" and too_many("request-access:tries", 10):
+                return HttpResponse("Please wait a minute and try again.", status=429)
+            # Recovery requests and new-password submissions, everywhere. Per-address limits
+            # live in staging.recovery and never change the visible response.
+            if request.path.startswith("/password-reset/") and too_many("password-reset:tries", RESET_POSTS):
                 return HttpResponse("Please wait a minute and try again.", status=429)
         return self.get_response(request)
 

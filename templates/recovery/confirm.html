@@ -1,0 +1,23 @@
+{% extends "account_base.html" %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+<h1>Choose a new password</h1>
+<p class="lede">Your new password replaces the old one and signs you out everywhere else.</p>
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<ul class="errors" role="alert">{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+  <input type="email" autocomplete="username" value="{{ form.user.email }}" readonly hidden aria-hidden="true">
+  <div class="field">
+    <label for="{{ form.new_password1.id_for_label }}">New password</label>
+    {% if form.new_password1.errors %}<ul class="errors" role="alert">{% for error in form.new_password1.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    {{ form.new_password1 }}
+    <p class="help">At least 8 characters. Avoid common passwords, all-number passwords and anything like your email.</p>
+  </div>
+  <div class="field">
+    <label for="{{ form.new_password2.id_for_label }}">Confirm new password</label>
+    {% if form.new_password2.errors %}<ul class="errors" role="alert">{% for error in form.new_password2.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    {{ form.new_password2 }}
+  </div>
+  <button>Save new password</button>
+</form>
+<p class="small"><a class="tap" href="{% url 'review' %}">Back to sign in</a></p>
+{% endblock %}

@@ -25,6 +25,12 @@ The owner can open [Test a confirmation email](https://bicf-staging.onrender.com
 
 Delivery requires the BICF staging hostname and a private `BICF_TEST_RECIPIENT` setting that matches both the verified Brevo sender and an active superuser. Removing that setting disables delivery. The page accepts no recipient field. No change to the shared Brevo sender is needed.
 
+### Password recovery
+
+Use **Forgot password?** on [Volunteer sign in](https://bicf-staging.onrender.com/review/) or open [Reset your password](https://bicf-staging.onrender.com/password-reset/). The staging mail restriction above also applies to reset links. Other volunteers need administrator help during testing. A link expires in 30 minutes. After a successful reset, sign in again with the new password. Existing sessions and previously issued links stop working.
+
+Requests get a generic response. The site limits requests per address and across the service. A small in-process worker sends eligible links without storing them in the event outbox. A restart or provider failure may interrupt a request. If needed, wait a few minutes before trying again. Never share or log a reset link.
+
 ## Privacy pilot
 
 * Each signup shows a draft notice and requires a fresh tick. The site stores its wording, version, checkbox text and time with the booking. Edit the purpose on the sheet. Use fictional answers only. Leadership still needs to approve the notice, legal grounds, access and retention before real use.

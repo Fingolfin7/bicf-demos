@@ -8,6 +8,25 @@ BASE = "https://bicf-staging.onrender.com"
 GUIDE = "/install/"
 
 
+def check_recovery(page):
+    """Exercise the signed-out flow without sending mail or changing an account."""
+    assert page.goto(BASE + "/review/").status == 200
+    page.get_by_role("link", name="Forgot password?").click()
+    assert page.url == BASE + "/password-reset/"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.request.post(page.url, data={"email": "check@example.test"}).status == 403
+    page.fill('input[name="email"]', "recovery-check@example.test")
+    page.locator("form button").click()
+    page.wait_for_url(BASE + "/password-reset/sent/")
+    assert "recovery-check@example.test" not in page.inner_text("body")
+    response = page.goto(BASE + "/password-reset/invalid/invalid/")
+    assert "no-store" in response.headers["cache-control"]
+    assert "noindex" in response.headers["x-robots-tag"]
+    assert page.locator("input[type=password]").count() == 0
+    assert page.locator('a[href="/password-reset/"]').is_visible()
+    print("Signed-out recovery request and invalid link OK", flush=True)
+
+
 def check_private_routes(context):
     for path in (
         "/admin/", "/staff/", "/admin/pages/3/view_draft/", "/admin/pages/3/edit/preview/",
@@ -66,6 +85,7 @@ def verify(browser, label, options):
     assert manifest.json()["display"] == "standalone"
     assert manifest.json()["start_url"] == "/"
     if label == "android":
+        check_recovery(page)
         page.goto(BASE + "/signup/church-weekend/")
         assert page.locator('input[name="email"]').is_visible()
         assert page.locator("#privacy-notice").is_visible()

@@ -15,6 +15,10 @@ WAGTAIL_SITE_NAME = "BICF"
 LOGIN_URL = "/staff/login/"
 LOGIN_REDIRECT_URL = "/"
 EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+# Password recovery (staging/recovery.py): links last 30 minutes. Wagtail's own reset pages are
+# off so /password-reset/ is the only way in; signed-in password changes are unaffected.
+PASSWORD_RESET_TIMEOUT = 30 * 60
+WAGTAIL_PASSWORD_RESET_ENABLED = False
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
 BICF_TEST_RECIPIENT = os.getenv("BICF_TEST_RECIPIENT", "")
