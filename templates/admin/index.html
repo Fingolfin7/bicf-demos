@@ -1,0 +1,11 @@
+{% extends "admin/index.html" %}
+{% block content %}
+{% if user.is_superuser %}
+<div class="module">
+  <h2>Privacy</h2>
+  <p><a href="{% url 'privacy_desk' %}">Find, export or erase records</a></p>
+  <p><a href="{% url 'retention_dashboard' %}">Preview automatic deletion and review past actions</a></p>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

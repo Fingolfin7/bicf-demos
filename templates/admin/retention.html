@@ -1,0 +1,44 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div style="max-width: 62rem">
+  <p><a href="{% url 'privacy_desk' %}">Privacy requests</a> / <a href="{% url 'admin:events_event_changelist' %}">Sheet settings</a></p>
+  <h2>Staging rules pending leadership review</h2>
+  <p>{% if staging %}The scheduled task checks for expired records hourly. Delays are possible.
+  {% if last_run %}Last successful check {{ last_run.created_at }}.{% else %}No completed check yet.{% endif %}
+  {% else %}Automatic deletion is off outside staging.{% endif %} Opening this page only previews the next check.</p>
+  <table>
+    <thead><tr><th>Records</th><th>When they become eligible</th><th>Due in next batch</th></tr></thead>
+    <tbody>
+      <tr><td>Signups and answers</td><td>90 days after the event ends or the form closes, unless changed below. Includes remaining email records.</td><td>{{ due.registrations }}</td></tr>
+      <tr><td>Finished email records</td><td>After 30 days. Queued and sending records stay protected.</td><td>{{ due.notifications }}</td></tr>
+      <tr><td>Contact messages</td><td>90 days after resolution</td><td>{{ due.contacts }}</td></tr>
+      <tr><td>Prayer requests</td><td>30 days from submission</td><td>{{ due.prayers }}</td></tr>
+      <tr><td>Untouched account requests</td><td>30 days from submission. Approved accounts stay.</td><td>{{ due.requests }}</td></tr>
+      <tr><td>Privacy action records</td><td>90 days from the action</td><td>{{ due.logs }}</td></tr>
+    </tbody>
+  </table>
+  <p>Downloaded lists, printouts, logs held by providers and backups require separate handling.</p>
+  <h2>Signup sheets</h2>
+  <p>Open a sheet to change its period or assign organizers. A shorter period can make older bookings eligible immediately.</p>
+  <ul>{% for sheet in sheets %}
+    <li><a href="{% url 'admin:events_event_change' sheet.pk %}">{{ sheet.title }}</a> — {{ sheet.retention_days|default:90 }} days{% if sheet.sensitive %}, restricted{% endif %}</li>
+  {% endfor %}</ul>
+  {% if open_messages %}
+    <h2>Unresolved contact messages</h2>
+    {% for item in open_messages %}
+      <form method="post">{% csrf_token %}
+        <p>{{ item.created_at }} — {{ item.topic }} ({{ item.name }})</p>
+        <label><input type="checkbox" name="confirmed" value="yes" required> The team has finished handling this message.</label>
+        <button type="submit" class="button" name="resolve" value="{{ item.pk }}">Mark resolved</button>
+      </form>
+    {% endfor %}
+  {% endif %}
+  <h2>Recent privacy actions</h2>
+  <table><thead><tr><th>Date</th><th>Action</th><th>Operator</th><th>Counts</th></tr></thead>
+    <tbody>{% for row in activity %}
+      <tr><td>{{ row.created_at }}</td><td>{{ row.action }}</td><td>{{ row.actor_id|default:"Scheduled" }}</td>
+        <td>{% for key, n in row.counts.items %}{{ key }} {{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

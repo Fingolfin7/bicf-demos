@@ -1,0 +1,148 @@
+{% extends "admin/base_site.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .privacy p, .privacy li { max-width: 46rem; line-height: 1.5; }
+  .privacy .box { border: 1px solid var(--hairline-color); border-radius: 4px; padding: .5rem 1rem; margin: 1rem 0; }
+  .privacy .warn { background: var(--message-warning-bg); }
+  .privacy label { display: block; margin: .5rem 0; }
+  .privacy input[type=email] { width: 100%; max-width: 24rem; box-sizing: border-box; }
+  .privacy .kept { color: var(--error-fg); }
+  .privacy ul.records li { margin-bottom: .4rem; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Privacy requests</div>{% endblock %}
+{% block content %}
+<div class="privacy">
+<p>Use this page when someone asks to see, or to delete, what the church website holds about them.
+   It only searches for one full email address, exactly as typed (capital letters don't matter).</p>
+
+<div class="box warn">
+  <p><strong>Before you export or erase anything</strong></p>
+  <ul>
+    <li><strong>Check who is asking.</strong> Anyone can type any address. Confirm the person really uses this
+        address and is who they say, for example in person or by replying to the address itself.</li>
+    <li><strong>An address can be shared</strong>, for example by a couple or a family. The results may include
+        other people's bookings or messages.</li>
+    <li><strong>Read free text before sending an export.</strong> Notes, answers, messages and prayer requests can
+        mention other people. Remove anything that isn't theirs to receive.</li>
+    <li><strong>This page only covers the website.</strong> Also check offline copies: downloaded spreadsheets,
+        printed lists, email inboxes and anything shared with organizers.</li>
+  </ul>
+</div>
+
+{% if error %}<ul class="messagelist"><li class="error">{{ error }}</li></ul>{% endif %}
+
+{% if step == "done" %}
+  <ul class="messagelist"><li class="success">Erased. Nothing else was changed.</li></ul>
+  <ul>{% for label, n in count_rows %}<li>{{ n }} {{ label }}</li>{% endfor %}</ul>
+  <p>Remember to remove offline copies too, and tell the person when you're done.
+     Nothing has been emailed to them.</p>
+  <p><a class="button" href="{{ request.path }}">Start a new search</a></p>
+
+{% elif step == "review" %}
+  <h2>Check, then erase</h2>
+  <p>Address: <strong>{{ email }}</strong></p>
+  {% if anything %}
+    <p>This will <strong>permanently erase</strong>:</p>
+    <ul>{% for label, n in count_rows %}<li>{{ n }} {{ label }}</li>{% endfor %}</ul>
+  {% else %}
+    <p>There is nothing in the chosen categories that can be erased right now.</p>
+  {% endif %}
+  {% if kept %}
+    <p><strong>These will be kept:</strong></p>
+    <ul class="records">{% for label, row in kept %}<li>{{ label }}: <span class="kept">{{ row.blocked }}</span></li>{% endfor %}</ul>
+  {% endif %}
+  {% if anything %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="step" value="erase">
+    <input type="hidden" name="email" value="{{ email }}">
+    <input type="hidden" name="identity_checked" value="yes">
+    <input type="hidden" name="proof" value="{{ proof }}">
+    {% for c in categories %}<input type="hidden" name="category" value="{{ c }}">{% endfor %}
+    <label><input type="checkbox" name="final_confirm" value="yes" required>
+      I understand this can't be undone, and this request has been checked.</label>
+    <p>This confirmation works for {{ minutes }} minutes. If anything is added or changed for this address
+       in the meantime, nothing is erased and you will be asked to review again.</p>
+    <input type="submit" class="default" value="Erase permanently">
+    <a href="{{ request.path }}" class="button cancel-link">Cancel</a>
+  </form>
+  {% else %}
+  <p><a class="button" href="{{ request.path }}">Back to search</a></p>
+  {% endif %}
+
+{% else %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="step" value="search">
+    <label for="id_email">Email address</label>
+    <input type="email" name="email" id="id_email" value="{{ email|default:'' }}" maxlength="254" required
+           autocomplete="off" spellcheck="false" placeholder="name@example.com">
+    <input type="submit" value="Search">
+  </form>
+
+  {% if step == "found" %}
+    <h2>What we found for {{ email }}</h2>
+    {% if nothing %}<p>Nothing on the website uses this exact address.</p>{% endif %}
+    {% if name_count > 1 %}
+      <p class="box warn">These records use <strong>{{ name_count }} different names</strong>. The address may be
+         shared. Only export or erase what belongs to the person asking.</p>
+    {% endif %}
+
+    {% for section in sections %}
+      <h3>{{ section.label }} ({{ section.rows|length }})</h3>
+      {% if section.rows %}<ul class="records">{% for r in section.rows %}<li>
+        {% if section.key == "registrations" %}
+          <strong>{{ r.event.title }}</strong> – {{ r.slot.label }}, {{ r.event.starts_at|date:"j M Y" }} ·
+          {{ r.get_status_display }} · {{ r.name }} · booked {{ r.created_at|date:"j M Y" }} ·
+          {{ r.answer_list|length }} answer{{ r.answer_list|length|pluralize }},
+          {{ r.notification_list|length }} email record{{ r.notification_list|length|pluralize }}
+        {% elif section.key == "contact_messages" %}
+          {{ r.created_at|date:"j M Y" }} · {{ r.name }} · {{ r.topic }}
+        {% elif section.key == "prayer_requests" %}
+          {{ r.created_at|date:"j M Y" }}{% if r.name %} · {{ r.name }}{% endif %}
+        {% else %}
+          Requested {{ r.created_at|date:"j M Y" }}
+        {% endif %}
+        {% if r.blocked %}<br><span class="kept">Can't be erased: {{ r.blocked }}</span>{% endif %}
+      </li>{% endfor %}</ul>{% endif %}
+    {% endfor %}
+
+    <h3>Sign-in accounts ({{ accounts|length }})</h3>
+    {% if accounts %}<ul class="records">{% for u in accounts %}<li>{{ u.get_username }} ·
+      {% if u.is_active %}active{% else %}not active{% endif %}{% if u.is_superuser %} · superuser{% elif u.is_staff %} · staff{% endif %}</li>{% endfor %}</ul>{% endif %}
+    <p>Accounts are included in exports but never changed or erased here. Passwords and sign-in sessions are never shown.</p>
+
+    {% if not nothing %}
+    <div class="box">
+      <h3>Export</h3>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="step" value="export">
+        <input type="hidden" name="email" value="{{ email }}">
+        <label><input type="checkbox" name="identity_checked" value="yes" required>
+          I have checked this person's identity and that they use this address.</label>
+        <input type="submit" value="Download export (JSON)">
+      </form>
+      <p>Read the file before passing it on, and send it securely. This page never emails anyone.</p>
+    </div>
+
+    <div class="box">
+      <h3>Erase</h3>
+      <p>Choose what to erase. You will see exactly what will go and confirm once more.</p>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="step" value="review">
+        <input type="hidden" name="email" value="{{ email }}">
+        {% for section in sections %}
+          <label><input type="checkbox" name="category" value="{{ section.key }}"{% if not section.erasable %} disabled{% endif %}>
+            {{ section.label }}: {{ section.erasable }} can be erased{% if section.rows|length != section.erasable %}, {{ section.rows|length }} found{% endif %}</label>
+        {% endfor %}
+        <label><input type="checkbox" name="identity_checked" value="yes" required>
+          I have checked this person's identity and that they use this address.</label>
+        <input type="submit" value="Review erasure">
+      </form>
+    </div>
+    {% endif %}
+  {% endif %}
+{% endif %}
+
+<p><a href="/staff/retention/">Retention settings</a> (how long records are kept) are on a separate page.</p>
+</div>
+{% endblock %}

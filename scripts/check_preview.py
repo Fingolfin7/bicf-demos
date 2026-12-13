@@ -13,7 +13,7 @@ def check_private_routes(context):
         "/admin/", "/staff/", "/admin/pages/3/view_draft/", "/admin/pages/3/edit/preview/",
         "/admin/pages/3/revisions/1/view/", "/organizer/events/", "/organizer/events/church-weekend/",
         "/organizer/events/church-weekend/export.xlsx", "/organizer/events/church-weekend/export.csv",
-        "/admin/signup-sheets/", "/admin/signup-sheets/add/",
+        "/admin/signup-sheets/", "/admin/signup-sheets/add/", "/staff/privacy/", "/staff/retention/",
         "/uploads/original_images/ya-market.webp", "/documents/1/example.pdf", "/media/bicf/ya-market.webp",
     ):
         response = context.request.get(BASE + path, max_redirects=0)
@@ -68,6 +68,10 @@ def verify(browser, label, options):
     if label == "android":
         page.goto(BASE + "/signup/church-weekend/")
         assert page.locator('input[name="email"]').is_visible()
+        assert page.locator("#privacy-notice").is_visible()
+        checkbox = page.locator('input[name="consent"]')
+        assert checkbox.is_visible() and not checkbox.is_checked() and checkbox.evaluate("el => el.required")
+        assert page.locator('.signup__privacy a[href="/privacy/"]').is_visible()
         context.set_offline(True)
         page.locator("#offline-warning").wait_for(state="visible")
         page.goto(BASE + "/visit/")

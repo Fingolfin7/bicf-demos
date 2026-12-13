@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Process due reminders, waitlists and sandbox notifications
+      - name: Process waitlists, simulated mail and staging retention
         env:
           TICK_KEY: ${{ secrets.BICF_STAGING_TICK }}
         run: |

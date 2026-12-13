@@ -203,6 +203,8 @@ def request_problem(pending, user):
         return "This account has no usable password."
     if user.groups.exists() or user.user_permissions.exists():
         return "This account already has groups or permissions."
+    if user.assigned_sheets.exists() or user.first_name or user.last_name or user.username != user.email:
+        return "This account has been edited or assigned to a sheet."
     if abs(pending.created_at - user.date_joined) > timedelta(minutes=1):
         return "This account existed before the request was made."
     return None

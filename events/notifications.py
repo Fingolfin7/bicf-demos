@@ -254,19 +254,19 @@ def _deliver(pk, backend, now):
     n = Notification.objects.select_related("event", "registration__slot").get(pk=pk)
     mine = Notification.objects.filter(pk=pk, status=N.SENDING)
     if not still_relevant(n, now):
-        mine.update(status=N.SKIPPED, locked_until=None, last_error="No longer applicable")
+        mine.update(status=N.SKIPPED, locked_until=None, updated_at=timezone.now(), last_error="No longer applicable")
         return "skipped"
     try:
         message = render(n)
         provider_id = backend.send(message)
     except PermanentSendError as exc:
-        mine.update(status=N.FAILED, locked_until=None, last_error=_redact(str(exc)))
+        mine.update(status=N.FAILED, locked_until=None, updated_at=timezone.now(), last_error=_redact(str(exc)))
         logger.warning("Notification %s failed permanently", pk)
         return "failed"
     except Exception as exc:  # transient or unexpected: retry with backoff
         error = _redact(str(exc) or type(exc).__name__)
         if n.attempts >= conf.max_attempts():
-            mine.update(status=N.FAILED, locked_until=None, last_error=error)
+            mine.update(status=N.FAILED, locked_until=None, updated_at=timezone.now(), last_error=error)
             logger.warning("Notification %s failed after %s attempts", pk, n.attempts)
             return "failed"
         mine.update(
@@ -316,4 +316,10 @@ def run_scheduler(now=None):
     offers = services.refresh_all_waitlists(now)
     reminders = services.queue_reminders(now)
     stats = process_outbox(now=now)
+    if conf.get("STAGING", False):
+        from staging.retention import cleanup
+        from staging.models import PrivacyLog
+        counts = cleanup(now=now, apply=True)
+        if not any(counts.values()):
+            PrivacyLog.objects.create(action="checked", counts=counts)
     return {"offers": offers, "reminders": reminders, **stats}

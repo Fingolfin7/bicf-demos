@@ -2,17 +2,49 @@ import hashlib
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib import admin, messages
+from django.contrib.auth.decorators import user_passes_test
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import CharField, Q
 from django.db.models.functions import Cast
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from wagtail.images import get_image_model
 from wagtail.models import Page, ReferenceIndex, Site
 
-from .models import Scheduler, Upload
+from .models import PrivacyLog, Scheduler, Upload
+
+
+@user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/review/")
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "HEAD", "POST"])
+def retention_dashboard(request):
+    from church.models import ContactMessage
+    from events.models import Event
+    from .retention import cleanup
+
+    if request.method == "POST":
+        item = request.POST.get("resolve", "")
+        if not item.isdecimal() or len(item) > 18 or request.POST.get("confirmed") != "yes":
+            return HttpResponse("Select the resolved message and confirm.", status=400)
+        if ContactMessage.objects.filter(pk=item, resolved_at=None).update(resolved_at=timezone.now()):
+            PrivacyLog.objects.create(action="resolved", actor=request.user, counts={"contacts": 1})
+            messages.success(request, "Message marked resolved. Its retention period begins today.")
+        return redirect("retention_dashboard")
+    return render(request, "admin/retention.html", {
+        **admin.site.each_context(request), "title": "Automatic deletion",
+        "due": cleanup(), "staging": settings.STAGING,
+        "last_run": PrivacyLog.objects.filter(action__in=["cleanup", "checked"]).order_by("-created_at").first(),
+        "activity": PrivacyLog.objects.order_by("-created_at")[:12],
+        "sheets": Event.objects.filter(is_template=False).order_by("title"),
+        "open_messages": ContactMessage.objects.filter(resolved_at=None),
+    })
 
 
 def public_photo(request, path):

@@ -8,7 +8,7 @@ from django.views.generic import RedirectView, TemplateView
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
-from staging import accounts, views
+from staging import accounts, privacy, views
 from . import gate
 
 urlpatterns = [
@@ -27,6 +27,8 @@ urlpatterns = [
     path("review/", accounts.ReviewLoginView.as_view(), name="review"),
     path("request-access/", accounts.request_access, name="request_access"),
     path("logout/", LogoutView.as_view(next_page="/review/"), name="logout"),
+    path("staff/privacy/", privacy.desk, name="privacy_desk"),
+    path("staff/retention/", views.retention_dashboard, name="retention_dashboard"),
     path("staff/", admin.site.urls),
     path("admin/", include(wagtailadmin_urls)),
     path("documents/", include(wagtaildocs_urls)),
