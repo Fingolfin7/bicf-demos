@@ -140,6 +140,25 @@ class OutboxTests(TestCase):
 
 
 class BrevoTests(TestCase):
+    @override_settings(**TEST_SETTINGS)
+    def test_sandbox_excludes_attendee_data_and_working_booking_links(self):
+        event, slot = make_event()
+        signup(event, slot, email="trial-person@example.test", name="Private Test Name")
+        backend = BrevoBackend("mock", "sender@example.test")
+        response = mock.Mock(status_code=201)
+        response.json.return_value = {"messageId": "sandbox-accepted"}
+        with mock.patch("events.notifications.requests.post", return_value=response) as post, \
+                mock.patch("events.notifications.tokens.make", side_effect=AssertionError("unexpected signing")):
+            self.assertEqual(notifications.process_outbox(backend=backend)["sent"], 1)
+        data = post.call_args.kwargs["json"]
+        self.assertEqual(data["headers"]["X-Sib-Sandbox"], "drop")
+        self.assertEqual(data["to"], [{"email": "signup@example.test"}])
+        self.assertNotIn("Private Test Name", str(data))
+        self.assertNotIn("trial-person", str(data))
+        self.assertIn("/cancel/sandbox-preview/", data["textContent"])
+        self.assertEqual(data["attachment"][0]["name"], "event.ics")
+        self.assertEqual(Notification.objects.get().provider_message_id, "sandbox-accepted")
+
     def _message(self):
         return Message(to="x@example.test", subject="S", text="T", html="<p>T</p>", tag="t",
                        attachments=[("event.ics", b"BEGIN:VCALENDAR")])

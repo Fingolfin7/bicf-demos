@@ -185,20 +185,26 @@ def _when(event):
     return text
 
 
-def render(n):
+def render(n, *, sandbox=False):
     reg, event = n.registration, n.event
     base = conf.site_url()
+    # Brevo validates the template, but should never receive a visitor's name,
+    # address or a working capability link on the test account.
+    def action_token(action):
+        return "sandbox-preview" if sandbox else tokens.make(reg, action)
+
     context = {
-        "n": n,
+        "n": None if sandbox else n,
         "event": event,
-        "registration": reg,
+        "registration": ({"name": "Sample attendee", "get_status_display": reg.get_status_display()}
+                         if sandbox else reg),
         "slot": reg.slot,
         "when": _when(event),
         "event_url": ics.event_url(event),
         "calendar_url": base + f"/signup/{event.slug}/calendar.ics",
         "google_calendar_url": ics.google_calendar_url(event),
-        "cancel_url": base + f"/signup/cancel/{tokens.make(reg, tokens.CANCEL)}/",
-        "offer_url": base + f"/signup/offer/{tokens.make(reg, tokens.OFFER)}/",
+        "cancel_url": base + f"/signup/cancel/{action_token(tokens.CANCEL)}/",
+        "offer_url": base + f"/signup/offer/{action_token(tokens.OFFER)}/",
         "offer_expires": reg.offer_expires_at.astimezone(conf.local_tz()) if reg.offer_expires_at else None,
     }
     text = render_to_string(f"events/email/{n.kind}.txt", context).strip() + "\n"
@@ -211,7 +217,7 @@ def render(n):
     if not event.standalone and n.kind in (K.CONFIRMATION, K.EVENT_CHANGED, K.REMINDER, K.EVENT_CANCELED):
         attachments.append(("event.ics", ics.build_ics(event).encode("utf-8")))
     return Message(
-        to=n.to_email,
+        to="signup@example.test" if sandbox else n.to_email,
         subject=SUBJECTS[n.kind].format(title=event.title),
         text=text,
         html=html,
@@ -257,7 +263,7 @@ def _deliver(pk, backend, now):
         mine.update(status=N.SKIPPED, locked_until=None, updated_at=timezone.now(), last_error="No longer applicable")
         return "skipped"
     try:
-        message = render(n)
+        message = render(n, sandbox=isinstance(backend, BrevoBackend))
         provider_id = backend.send(message)
     except PermanentSendError as exc:
         mine.update(status=N.FAILED, locked_until=None, updated_at=timezone.now(), last_error=_redact(str(exc)))

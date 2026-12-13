@@ -19,7 +19,7 @@ These forms are closed on staging. The test settings remove contact messages 90 
 
 Use a fictional name and an address ending in @example.test. Leave out real phone numbers, private information, health details and religious beliefs. Only enter made-up answers. We use these entries to test places, waiting lists and booking changes. We store the answers, your selected option, status, time and the words you agreed to.
 
-Render runs this preview and Neon stores its data. Site administrators and authorized event organizers can see and download test entries. Restricted sheets limit organizer access to people assigned to that sheet. Email delivery is simulated.
+Render runs this preview and Neon stores its data. Site administrators and authorized event organizers can see and download test entries. Restricted sheets limit organizer access to people assigned to that sheet. Email delivery is simulated. When we test an email with Brevo, we use the event details, a fictional recipient and inactive booking links. We leave out your name, email address and answers.
 
 ## Automatic deletion during testing
 

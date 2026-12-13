@@ -15,6 +15,8 @@ Crossroads runs on Django 5.2, Wagtail 7.4 and TypeScript. The [staging website]
 * Superusers can limit access to a sheet under [Staff → Events](https://bicf-staging.onrender.com/staff/events/event/) by selecting its organizers. With no assignments, ordinary sheets allow anyone with attendee permission. Sensitive sheets require an assignment as well as that permission, so only superusers can see their entries until organizers are assigned.
 * **Event organizers** use `/organizer/events/` for totals, registrations, failed notices and CSV/XLSX exports. Staff with this group can retry failed notifications at `/staff/events/notification/`. Never store exports in Git. Remove group access or deactivate departing users. Editors do not automatically get organizer access.
 
+Brevo receives a fictional recipient and greeting, inactive booking links, and the event details for sandbox validation. A successful sandbox submission never delivers an email. Visitors use the links on their own receipt to manage a test booking.
+
 ## Privacy pilot
 
 * Each signup shows a draft notice and requires a fresh tick. The site stores its wording, version, checkbox text and time with the booking. Edit the purpose on the sheet. Use fictional answers only. Leadership still needs to approve the notice, legal grounds, access and retention before real use.
