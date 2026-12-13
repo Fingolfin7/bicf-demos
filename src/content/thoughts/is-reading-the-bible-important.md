@@ -27,5 +27,3 @@ If the time still seems like too much to you, check out this site: [Bible Books 
 I hope you have a wonderful year, full of fun and success. But, to be honest, even more than that, I hope you and I get to know God better this year, and that we have a deeper understanding and love for the Word he gave us. I look forward to growing with you this year. And, as you are impacted through your time in the Bible, I look forward to hearing what God is showing you too. This is a personal thing for each of us, but not a private matter. Share with others what you’re learning. We will all be encouraged by it if you do.
 
 Thanks for reading all this. It comes from my heart.
-
-If you have questions or would like to talk more, send me an email at: brnocf@gmail.com.

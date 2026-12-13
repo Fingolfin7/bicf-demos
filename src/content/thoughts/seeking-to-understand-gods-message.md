@@ -74,7 +74,6 @@ The difficulty of this stage is to determine what situation today is really comp
 
 My suggestion is that you find a regular time or pattern to your reading. That will help in your ability to remain consistent. Start each time with a quick prayer, asking God to give you understanding and to help you follow His leading. I have also found it very meaningful to have a notebook with me so that I can write down a verse or two that stand out as I read and some observations or notes on how that could apply to my life now. The depth of thinking when I take a few minutes to reflect like that really helps me to grow.
 
-If you are looking for a Bible reading plan, either for the whole Bible or for the New Testament, please jot a note to [brnocf@gmail.com](mailto:brnocf@gmail.com) and I will make sure you get one.
 
 Happy New Year and Happy READING!
 

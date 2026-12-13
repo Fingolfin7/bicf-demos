@@ -1,11 +1,15 @@
 ---
 title: Privacy
-summary: This private preview is for testing with fictional details only.
+summary: This website preview is open to visitors. Test registrations use fictional details only.
 ---
 
 ## Signing in
 
-This site uses essential cookies to keep you signed in and protect forms. The installed app saves an offline page with Sunday directions. Sign out of the preview on shared devices.
+You can browse and install the app without an account. Essential cookies protect forms and keep authorized testers and editors signed in. The installed app saves an offline page with Sunday directions. Sign out after testing on shared devices.
+
+## Volunteer accounts
+
+When you request access, we store your email address and a password hash. An administrator checks your identity and assigns a role before you can sign in. Contact the person coordinating your volunteer work to withdraw a request or close your account. Staging sends no account emails.
 
 ## Contact and prayer requests
 
