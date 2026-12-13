@@ -17,6 +17,7 @@ LOGIN_REDIRECT_URL = "/"
 EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
+BICF_TEST_RECIPIENT = os.getenv("BICF_TEST_RECIPIENT", "")
 INSTALLED_APPS = [
     "staging", "events", "church",
     "wagtail.contrib.settings", "wagtail.contrib.redirects", "wagtail.embeds",

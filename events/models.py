@@ -194,6 +194,7 @@ class Registration(models.Model):
     notice_text = models.TextField(blank=True, editable=False)
     status = models.CharField(max_length=20, choices=Status.choices)
     submission_key = models.UUIDField(unique=True, editable=False)
+    inbox_test = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)

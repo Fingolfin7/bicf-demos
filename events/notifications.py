@@ -1,4 +1,4 @@
-"""Outbox delivery: claim, render, send via Brevo (sandbox) or a local sink, retry."""
+"""Outbox delivery. Only explicitly marked owner tests can leave the sandbox."""
 
 import base64
 import logging
@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.html import escape, linebreaks, urlize
 from django.utils.module_loading import import_string
 
-from . import conf, ics, tokens
+from . import conf, ics, inbox, tokens
 from .models import Notification, Registration
 
 logger = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ class SinkBackend:
 
 
 class BrevoBackend:
-    """Brevo transactional API over HTTPS, always in sandbox mode (nothing is delivered)."""
+    """Ordinary sends always use the sandbox, including all public registrations."""
 
     def __init__(self, api_key, sender_email, sender_name="BICF"):
         self.api_key = api_key
@@ -93,10 +93,29 @@ class BrevoBackend:
         return data
 
     def send(self, message):
+        return self._post(self.payload(message))
+
+    def send_inbox_test(self, notification):
+        target = inbox.recipient()
+        reg = notification.registration
+        if not (target and target == self.sender_email and reg and reg.inbox_test
+                and notification.event_id == reg.event_id and notification.event.is_sample
+                and notification.kind in (K.CONFIRMATION, K.CANCELLATION)
+                and reg.email == f"preview-{reg.submission_key.hex}@example.test"
+                and reg.name == "Sample attendee"):
+            raise PermanentSendError("Private inbox test is not enabled for this booking.")
+        data = self.payload(render(notification))
+        # Construct the only permitted destination here, ignoring both address fields.
+        data["to"] = [{"email": target}]
+        data["subject"] = "[BICF test] " + data["subject"]
+        data["headers"].pop("X-Sib-Sandbox")
+        return self._post(data)
+
+    def _post(self, data):
         try:
             response = requests.post(
                 BREVO_URL,
-                json=self.payload(message),
+                json=data,
                 headers={"api-key": self.api_key, "accept": "application/json"},
                 timeout=15, allow_redirects=False,
             )
@@ -263,8 +282,13 @@ def _deliver(pk, backend, now):
         mine.update(status=N.SKIPPED, locked_until=None, updated_at=timezone.now(), last_error="No longer applicable")
         return "skipped"
     try:
-        message = render(n, sandbox=isinstance(backend, BrevoBackend))
-        provider_id = backend.send(message)
+        if n.registration and n.registration.inbox_test and n.kind in (K.CONFIRMATION, K.CANCELLATION):
+            if not isinstance(backend, BrevoBackend):
+                raise PermanentSendError("Private inbox test requires Brevo.")
+            provider_id = backend.send_inbox_test(n)
+        else:
+            message = render(n, sandbox=isinstance(backend, BrevoBackend))
+            provider_id = backend.send(message)
     except PermanentSendError as exc:
         mine.update(status=N.FAILED, locked_until=None, updated_at=timezone.now(), last_error=_redact(str(exc)))
         logger.warning("Notification %s failed permanently", pk)
