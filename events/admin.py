@@ -16,7 +16,11 @@ class SlotFormSet(BaseInlineFormSet):
         for form in self.forms:
             if not getattr(form, "cleaned_data", None) or not form.instance.pk:
                 continue
-            if form.cleaned_data.get("DELETE") and form.instance.registrations.exists():
+            slot = Slot.objects.select_for_update().get(pk=form.instance.pk)
+            held = services.held_count(slot)
+            if form.cleaned_data.get("capacity", held) < held:
+                raise forms.ValidationError("Capacity cannot be lower than confirmed and offered places.")
+            if form.cleaned_data.get("DELETE") and slot.registrations.exists():
                 raise forms.ValidationError(
                     f'"{form.instance.label}" already has signups and cannot be deleted. '
                     "Untick “Is active” to hide it instead."
@@ -39,6 +43,8 @@ class EventForm(forms.ModelForm):
 
     def clean_slug(self):
         slug = self.cleaned_data["slug"]
+        if self.instance.pk and slug != self.instance.slug:
+            raise forms.ValidationError("Keep the original address so attached pages and receipts still work.")
         if slug in RESERVED_SLUGS:
             raise forms.ValidationError("This address is reserved. Please choose another slug.")
         return slug
@@ -48,6 +54,8 @@ class EventForm(forms.ModelForm):
         start, end = data.get("starts_at"), data.get("ends_at")
         if start and end and end < start:
             self.add_error("ends_at", "The end must be after the start.")
+        if start and data.get("registration_closes_at") and data["registration_closes_at"] > start:
+            self.add_error("registration_closes_at", "Registration must close by the event start.")
         return data
 
 
@@ -64,7 +72,7 @@ class EventAdmin(admin.ModelAdmin):
         (None, {"fields": ("title", "slug", "status", "is_published", "is_sample")}),
         ("When and where", {"fields": ("starts_at", "ends_at", "all_day", "time_note", "location",
                                        "registration_closes_at"),
-                            "description": "Times are in Prague time. Attendees are emailed when these change."}),
+                            "description": "Times are in Prague time. Changes queue simulated email notices."}),
         ("Text", {"fields": ("summary", "intro", "description", "image")}),
     )
 
@@ -88,7 +96,7 @@ class EventAdmin(admin.ModelAdmin):
         if was_change:
             count = services.notify_event_update(event, changed, previous)
             if count:
-                messages.info(request, f"{count} registered people will be emailed about this change.")
+                messages.info(request, f"{count} simulated change notices queued.")
 
 
 @admin.register(Registration)

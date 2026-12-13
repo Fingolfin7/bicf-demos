@@ -74,6 +74,16 @@ class PublicViewTests(TestCase):
         self.assertEqual(Registration.objects.count(), 1)
         self.assertContains(response, "already signed up")
 
+    def test_second_browser_cannot_get_someone_elses_receipt(self):
+        data = form_data(self.slot)
+        receipt = self.client.post(self.url, data, follow=True)
+        self.assertContains(receipt, "/signup/cancel/")
+        self.client.logout()
+        other = self.client.post(self.url, data, follow=True)
+        self.assertNotContains(other, "/signup/cancel/")
+        self.assertNotContains(other, "You're registered")
+        self.assertEqual(Registration.objects.count(), 1)
+
     def test_invalid_form_no_false_success(self):
         response = self.client.post(self.url, form_data(self.slot, consent=""))
         self.assertEqual(response.status_code, 400)

@@ -94,7 +94,7 @@ def _fill_from_waitlist(slot, now):
     """Offer freed places to the oldest waitlisted people. Caller holds the slot lock."""
     _expire_offers(slot, now)
     event = slot.event
-    if event.is_canceled or event.starts_at <= now:
+    if not slot.is_active or not event.is_published or event.is_canceled or event.starts_at <= now:
         return []
     free = slot.capacity - held_count(slot)
     if free <= 0:
@@ -173,13 +173,15 @@ def register(*, event, slot_key, name, email, submission_key, consent, phone="",
             # Retried / double-clicked submission: same key returns the original result.
             existing = Registration.objects.filter(submission_key=submission_key).first()
             if existing:
+                if existing.slot_id != slot.pk or existing.email != email:
+                    raise RegistrationError("Please reload the form before making another booking.")
                 return Result(existing, created=False, duplicate=True)
             same_person = slot.registrations.filter(email=email, status__in=Registration.ACTIVE).first()
             if same_person:
                 return Result(same_person, created=False, duplicate=True)
 
             event = Event.objects.get(pk=slot.event_id)
-            if not event.registration_open(now):
+            if not slot.is_active or not event.registration_open(now):
                 raise RegistrationClosed("Registration for this event is closed.")
 
             _fill_from_waitlist(slot, now)  # waitlisted people keep priority
@@ -216,6 +218,8 @@ def register(*, event, slot_key, name, email, submission_key, consent, phone="",
         )
         if reg is None:
             raise
+        if reg.slot_id != slot_id or reg.email != email:
+            raise RegistrationError("Please reload the form before making another booking.") from None
         return Result(reg, created=False, duplicate=True)
 
 
@@ -247,7 +251,7 @@ def accept_offer(registration, now=None):
     with transaction.atomic():
         slot = _lock_slot(registration.slot_id)
         reg = Registration.objects.select_for_update().get(pk=registration.pk)
-        if reg.status == R.OFFERED and reg.offer_expires_at and reg.offer_expires_at > now and not slot.event.is_canceled:
+        if reg.status == R.OFFERED and reg.offer_expires_at and reg.offer_expires_at > now and slot.is_active and slot.event.is_published and not slot.event.is_canceled and slot.event.starts_at > now:
             reg.status = R.CONFIRMED
             reg.confirmed_at = now
             reg.save(update_fields=["status", "confirmed_at", "updated_at"])

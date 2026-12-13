@@ -188,5 +188,6 @@ class ConcurrencyTests(TransactionTestCase):
             t.start()
         for t in threads:
             t.join()
+        self.assertEqual(len(ids), 3)
         self.assertEqual(len(set(ids)), 1)
         self.assertEqual(Registration.objects.count(), 1)

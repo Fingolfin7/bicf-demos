@@ -79,7 +79,7 @@ class Event(models.Model):
 
     @property
     def closes_at(self):
-        return self.registration_closes_at or self.starts_at
+        return min(self.registration_closes_at or self.starts_at, self.starts_at)
 
     def registration_open(self, now=None):
         now = now or timezone.now()

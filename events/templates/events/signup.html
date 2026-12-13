@@ -32,6 +32,7 @@
     {% if error %}<p class="notice notice--error" role="alert">{{ error }}</p>{% endif %}
     {% if form.non_field_errors %}<div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
+    <p class="badge--sample">Preview only. Use fictional details and an address ending in @example.test. No email will be sent.</p>
     <form method="post" class="signup__form" novalidate>
       {% csrf_token %}
       {{ form.submission_key }}
@@ -46,7 +47,7 @@
           </div>
         {% endfor %}
         {% for s in slots %}{% if s.note %}<p class="signup__note"><strong>{{ s.label }}:</strong> {{ s.note }}</p>{% endif %}{% endfor %}
-        <p class="hint">If an option is full you'll join its waitlist. We'll email you if a place opens up.</p>
+        <p class="hint">If an option is full you'll join its waitlist. In this preview, check your receipt for offers.</p>
       </fieldset>
 
       {% for field in form %}

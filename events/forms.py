@@ -1,6 +1,7 @@
 import uuid
 
 from django import forms
+from django.conf import settings
 
 
 class RegistrationForm(forms.Form):
@@ -33,6 +34,12 @@ class RegistrationForm(forms.Form):
         self.slots = {s["key"]: s for s in slots}
         if len(choices) == 1:
             self.fields["slot"].initial = choices[0][0]
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].lower()
+        if settings.STAGING and not email.endswith("@example.test"):
+            raise forms.ValidationError("Use a fictional address ending in @example.test for this preview.")
+        return email
 
     def clean_slot(self):
         key = self.cleaned_data["slot"]

@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Sign-up request{% endblock %}
+{% block content %}<section class="signup"><h1>Sign-up request</h1>
+<p>If you already signed up for this option, we’ve kept your original booking. No new place was reserved and no email was sent.</p>
+<a href="{{ event.get_absolute_url }}">Return to the event</a></section>{% endblock %}

@@ -58,6 +58,12 @@ def signup(request, slug):
                 is_open = event.registration_open()
             else:
                 url = reverse("events:thanks", args=[event.slug])
+                if result.created:
+                    # Only the original browser can manage the booking from its receipt.
+                    owned = request.session.get("own_bookings", [])
+                    request.session["own_bookings"] = (owned + [str(result.registration.public_id)])[-30:]
+                elif str(result.registration.public_id) not in request.session.get("own_bookings", []):
+                    return render(request, "events/duplicate.html", {"event": event})
                 token = tokens.make(result.registration, tokens.THANKS)
                 return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else ""))
     else:
@@ -80,7 +86,10 @@ def thanks(request, slug):
     reg = Registration.objects.filter(public_id=public_id, event=event).select_related("slot").first() if public_id else None
     if reg is None:
         raise Http404
+    owns = str(reg.public_id) in request.session.get("own_bookings", [])
     return _private(render(request, "events/thanks.html", {
+        "cancel_token": tokens.make(reg, tokens.CANCEL) if owns and reg.is_active else None,
+        "offer_token": tokens.make(reg, tokens.OFFER) if owns and reg.status == R.OFFERED else None,
         "event": event, "registration": reg, "duplicate": request.GET.get("dup") == "1",
         "google_calendar_url": ics.google_calendar_url(event),
     }))
@@ -191,7 +200,7 @@ def _email_status(regs):
     )
     for reg in regs:
         n = latest.get(reg.pk)
-        reg.email_status = n.get_status_display() if n else "—"
+        reg.email_status = ("Simulated" if n.status == Notification.Status.SENT else n.get_status_display()) if n else "—"
         reg.email_failed = reg.pk in failed
     return regs
 
@@ -218,7 +227,7 @@ EXPORT_HEADERS = ["Slot", "Status", "Name", "Email", "Phone", "Notes", "Register
 def _safe(value):
     """Prevent spreadsheet formula injection."""
     value = "" if value is None else str(value)
-    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
 
 
 def _export_rows(event):

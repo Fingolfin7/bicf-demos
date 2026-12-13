@@ -6,7 +6,7 @@
 <section class="signup signup--result">
   {% if accepted or registration.status == "confirmed" %}
     <h1>Your place is confirmed</h1>
-    <p>You're registered for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong>. We've emailed you the details.</p>
+    <p>You're registered for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong>. No email is sent in this preview.</p>
   {% elif registration.status == "offered" and not expired %}
     <h1>A place is available</h1>
     <p><strong>{{ event.title }}</strong> – {{ registration.slot.label }}</p>

@@ -3,6 +3,7 @@
 import base64
 import logging
 import re
+import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -43,7 +44,8 @@ class Message:
     text: str
     html: str
     tag: str
-    attachments: list = field(default_factory=list)  # [(filename, bytes)]
+    attachments: list = field(default_factory=list)
+    delivery_id: str = ''  # [(filename, bytes)]
 
 
 # ---------------------------------------------------------------- backends
@@ -55,6 +57,8 @@ class SinkBackend:
     outbox = []
 
     def send(self, message):
+        if conf.get("STAGING", False):
+            return "sandbox-local"
         SinkBackend.outbox.append(message)
         del SinkBackend.outbox[:-200]  # bounded; this is a development aid only
         logger.info("Email sink: kept %r (%s) without sending", message.subject, message.tag)
@@ -79,6 +83,8 @@ class BrevoBackend:
             "tags": [message.tag],
             "headers": {"X-Sib-Sandbox": "drop"},
         }
+        if message.delivery_id:
+            data["headers"]["idempotencyKey"] = message.delivery_id
         if message.attachments:
             data["attachment"] = [
                 {"name": name, "content": base64.b64encode(content).decode("ascii")}
@@ -92,7 +98,7 @@ class BrevoBackend:
                 BREVO_URL,
                 json=self.payload(message),
                 headers={"api-key": self.api_key, "accept": "application/json"},
-                timeout=15,
+                timeout=15, allow_redirects=False,
             )
         except requests.RequestException as exc:
             raise TransientSendError(f"Network error: {type(exc).__name__}") from None
@@ -101,7 +107,7 @@ class BrevoBackend:
                 return str(response.json().get("messageId", ""))[:200]
             except ValueError:
                 return ""
-        detail = f"Brevo HTTP {response.status_code}: {response.text[:300]}"
+        detail = f"Brevo HTTP {response.status_code}"
         if response.status_code == 429 or response.status_code >= 500:
             raise TransientSendError(detail)
         raise PermanentSendError(detail)
@@ -135,6 +141,8 @@ def still_relevant(n, now):
     """Decide at send time whether the notice still applies (e.g. no reminders after cancel)."""
     reg, event = n.registration, n.event
     if reg is None:
+        return False
+    if event.is_canceled and n.kind not in (K.CANCELLATION, K.EVENT_CANCELED):
         return False
     s = reg.status
     if n.kind == K.CONFIRMATION:
@@ -207,6 +215,7 @@ def render(n):
         html=html,
         tag=f"bicf-{n.kind}",
         attachments=attachments,
+        delivery_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{base}/outbox/{n.pk}/{n.dedup_key}")),
     )
 
 
@@ -261,7 +270,7 @@ def _deliver(pk, backend, now):
         mine.update(
             status=N.PENDING,
             locked_until=None,
-            next_attempt_at=timezone.now() + backoff(n.attempts),
+            next_attempt_at=now + backoff(n.attempts),
             last_error=error,
         )
         logger.info("Notification %s will be retried", pk)
@@ -280,8 +289,13 @@ def process_outbox(limit=100, ids=None, now=None, backend=None):
     now = now or timezone.now()
     backend = backend or get_backend()
     stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
-    for pk in _claim(limit, ids=ids, now=now):
-        stats[_deliver(pk, backend, now)] += 1
+    for _ in range(limit):
+        claimed = _claim(1, ids=ids, now=now)
+        if not claimed:
+            break
+        stats[_deliver(claimed[0], backend, now)] += 1
+        if ids is not None and len(ids) == 1:
+            break
     return stats
 
 
