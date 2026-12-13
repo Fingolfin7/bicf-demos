@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
@@ -50,9 +51,16 @@ class Event(models.Model):
     is_published = models.BooleanField(default=True)
     standalone = models.BooleanField(default=False, help_text="Use the start time as a signup deadline only.")
     is_template = models.BooleanField(default=False)
+    sensitive = models.BooleanField(default=False, verbose_name="Restricted attendee list",
+        help_text="Only assigned organizers and superusers can see responses. Use fictional details only.")
+    privacy_purpose = models.CharField(max_length=280, blank=True,
+        help_text="Explain why you need the answers in plain language. Visible to visitors.")
+    retention_days = models.PositiveSmallIntegerField(null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(3650)],
+        help_text="Optional staging override in days after the event ends or the form closes. Shortening this may delete existing responses at the next cleanup.")
     organizers = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="assigned_sheets",
-        help_text="Leave blank for all event organizers. Selecting people limits access to those organizers and superusers.",
+        help_text="For restricted sheets, blank means superusers only. Otherwise blank allows all organizers. Selecting organizers limits access to them and superusers.",
     )
     is_sample = models.BooleanField(
         default=False, help_text="Sample/test event. Shown with a clear sample label."
@@ -181,6 +189,9 @@ class Registration(models.Model):
     notes = models.TextField(blank=True)
     consent = models.BooleanField(default=False)
     consent_at = models.DateTimeField(null=True, blank=True)
+    consent_wording = models.TextField(blank=True, editable=False)
+    notice_version = models.CharField(max_length=128, blank=True, editable=False)
+    notice_text = models.TextField(blank=True, editable=False)
     status = models.CharField(max_length=20, choices=Status.choices)
     submission_key = models.UUIDField(unique=True, editable=False)
     created_at = models.DateTimeField(default=timezone.now, editable=False)

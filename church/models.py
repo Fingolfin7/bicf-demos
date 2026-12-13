@@ -176,6 +176,7 @@ class Group(models.Model):
 
 class ContactMessage(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    resolved_at = models.DateTimeField(null=True, blank=True, db_index=True, editable=False)
     name = models.CharField(max_length=200)
     email = models.EmailField(max_length=254)
     topic = models.CharField(max_length=100)

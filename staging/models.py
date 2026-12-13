@@ -16,6 +16,14 @@ class Scheduler(models.Model):
     last_run = models.DateTimeField(null=True)
 
 
+class PrivacyLog(models.Model):
+    """Keep only the operator, time and counts, never the subject of a request."""
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    action = models.CharField(max_length=32)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    counts = models.JSONField(default=dict)
+
+
 class PendingRequest(models.Model):
     """An inactive account created at /request-access/, waiting for a superuser to approve it."""
 
