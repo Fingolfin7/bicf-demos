@@ -31,5 +31,17 @@
   <p><time datetime="{{ event.starts_at|date:'c' }}">{% include "events/_when.html" %}</time>{% if event.location %}, {{ event.location }}{% endif %}</p>
   <p><a href="{% url 'events:calendar' event.slug %}">Add to calendar (.ics)</a> · <a href="{{ google_calendar_url }}" rel="noopener" target="_blank">Google Calendar</a></p>
   {% endif %}
+
+  <section class="signup__privacy" aria-labelledby="your-details-title">
+    <h2 id="your-details-title">Your details</h2>
+    <p>Canceling your place does not delete your details. To ask for a copy or for deletion, see the <a href="{{ privacy_url }}">privacy page</a>.</p>
+    {% if registration.notice_text %}
+      <details class="signup__agreed">
+        <summary>The privacy notice you agreed to</summary>
+        <ul class="signup__notice">{% for line in registration.notice_text.splitlines %}<li>{{ line }}</li>{% endfor %}</ul>
+        <p>You ticked: “{{ registration.consent_wording }}”</p>
+      </details>
+    {% endif %}
+  </section>
 </section>
 {% endblock %}

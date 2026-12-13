@@ -8,12 +8,18 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from events import tokens
+from events import privacy, tokens
 from events.models import Event, Notification, Registration, Slot
 
 from .helpers import TEST_SETTINGS, make_event, signup
 
 R = Registration.Status
+
+
+def notice_token(event):
+    """Signed token for the notice the form shows right now, as a fresh GET would issue."""
+    event = Event.objects.get(pk=event.pk)
+    return privacy.make_token(event, privacy.current_notice(event))
 
 
 def form_data(slot, **extra):
@@ -26,6 +32,7 @@ def form_data(slot, **extra):
         "consent": "on",
         "submission_key": str(uuid.uuid4()),
         "website": "",
+        privacy.TOKEN_FIELD: notice_token(slot.event),
     }
     data.update(extra)
     return data
@@ -89,11 +96,16 @@ class PublicViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Registration.objects.count(), 0)
         self.assertNotContains(response, "You're registered", status_code=400)
+        # Rejected by the consent check itself, not by a missing or stale notice token.
+        self.assertIn("consent", response.context["form"].errors)
+        self.assertNotContains(response, privacy.STALE_MESSAGE, status_code=400)
 
     def test_honeypot(self):
         response = self.client.post(self.url, form_data(self.slot, website="spam"))
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Registration.objects.count(), 0)
+        self.assertIn("website", response.context["form"].errors)
+        self.assertNotContains(response, privacy.STALE_MESSAGE, status_code=400)
 
     def test_closed_event(self):
         Event.objects.filter(pk=self.event.pk).update(registration_closes_at=timezone.now() - timedelta(hours=1))

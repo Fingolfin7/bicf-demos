@@ -80,7 +80,8 @@ class EventAdmin(admin.ModelAdmin):
     def get_fieldsets(self, request, obj=None):
         fields = super().get_fieldsets(request, obj)
         if request.user.is_superuser:
-            return (*fields, ("Attendee access", {"fields": ("organizers",)}))
+            return (*fields, ("Privacy and attendee access", {
+                "fields": ("sensitive", "organizers", "privacy_purpose", "retention_days")}))
         return fields
 
     def formfield_for_manytomany(self, db_field, request, **kwargs):
@@ -131,7 +132,8 @@ class RegistrationAdmin(ScopedAttendeeAdmin):
     list_filter = ("status", "event")
     search_fields = ("name", "email")
     readonly_fields = ("public_id", "event", "slot", "status", "submission_key", "created_at", "updated_at",
-                       "confirmed_at", "offered_at", "offer_expires_at", "canceled_at", "consent", "consent_at")
+                       "confirmed_at", "offered_at", "offer_expires_at", "canceled_at", "consent", "consent_at",
+                       "consent_wording", "notice_version", "notice_text")
     fields = ("name", "email", "phone", "notes") + readonly_fields
     actions = ["cancel_selected"]
 

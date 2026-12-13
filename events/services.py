@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from . import conf
+from . import conf, privacy
 from .models import Answer, Event, Notification, Registration, Slot
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,10 @@ class RegistrationClosed(RegistrationError):
 
 class SlotFull(RegistrationError):
     pass
+
+
+class StaleNotice(RegistrationError):
+    """The sheet, its questions or its privacy notice changed after the form was loaded."""
 
 
 @dataclass
@@ -175,7 +179,11 @@ def _snapshot_answers(reg, answers):
     Answer.objects.bulk_create(rows)
 
 
-def register(*, event, slot_key, name, email, submission_key, consent, phone="", notes="", now=None, answers=None):
+def register(*, event, slot_key, name, email, submission_key, consent, phone="", notes="", now=None, answers=None,
+             notice_version=None):
+    """``notice_version`` is the version the visitor saw (web signups). It is checked
+    again under the slot lock, which sheet edits also take, so the stored notice is
+    always the one shown. Without it the current notice is recorded."""
     now = now or timezone.now()
     email = (email or "").strip().lower()
     if not consent:
@@ -201,6 +209,9 @@ def register(*, event, slot_key, name, email, submission_key, consent, phone="",
             event = Event.objects.get(pk=slot.event_id)
             if not slot.is_active or not event.registration_open(now):
                 raise RegistrationClosed("Registration for this event is closed.")
+            notice = privacy.current_notice(event)
+            if notice_version is not None and notice_version != notice.version:
+                raise StaleNotice(privacy.STALE_MESSAGE)
 
             _fill_from_waitlist(slot, now)  # waitlisted people keep priority
             if held_count(slot) < slot.capacity:
@@ -219,6 +230,9 @@ def register(*, event, slot_key, name, email, submission_key, consent, phone="",
                 notes=(notes or "").strip(),
                 consent=True,
                 consent_at=now,
+                consent_wording=notice.consent_wording,
+                notice_version=notice.version,
+                notice_text=notice.text,
                 status=status,
                 submission_key=submission_key,
                 created_at=now,

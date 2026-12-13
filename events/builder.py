@@ -21,7 +21,7 @@ from django.utils.text import slugify
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from . import conf, services
+from . import conf, privacy, services
 from .admin import RESERVED_SLUGS
 from .forms import MAX_QUESTIONS, RegistrationForm
 from .models import Event, FormField, Slot
@@ -30,7 +30,7 @@ ACTIONS = ("save", "publish", "unpublish", "preview")
 DT_FORMAT = "%Y-%m-%dT%H:%M"
 # Definitions copied when duplicating; dates are shifted, flags are reset.
 COPY_FIELDS = ("summary", "intro", "description", "location", "all_day", "time_note", "image",
-               "is_sample", "standalone")
+               "is_sample", "standalone", "privacy_purpose", "sensitive")
 SLOT_COPY = ("label", "note", "capacity", "waitlist_enabled", "is_active", "position")
 QUESTION_COPY = ("label", "kind", "choices", "help_text", "required", "position", "is_active")
 
@@ -79,7 +79,7 @@ def _validate_new_slug(slug):
 class SheetForm(forms.ModelForm):
     class Meta:
         model = Event
-        fields = ["title", "slug", "is_template", "is_sample", "standalone", "status",
+        fields = ["title", "slug", "is_template", "is_sample", "standalone", "status", "privacy_purpose", "sensitive",
                   "starts_at", "ends_at", "all_day", "time_note", "location", "registration_closes_at",
                   "intro", "summary", "description"]
         widgets = {
@@ -107,6 +107,9 @@ class SheetForm(forms.ModelForm):
     def __init__(self, *args, action="save", **kwargs):
         super().__init__(*args, **kwargs)
         self.action = action
+        if self.instance.sensitive:
+            self.fields["sensitive"].disabled = True
+            self.fields["sensitive"].help_text = "Only a superuser in Staff can lift this restriction."
         if self.instance.pk:
             # Disabled fields ignore submitted data, so a tampered slug is never saved.
             self.fields["slug"].disabled = True
@@ -250,10 +253,11 @@ def build_preview(event, slot_rows, questions):
                       "remaining": max(s.capacity - taken, 0), "full": taken >= s.capacity,
                       "waitlist_enabled": s.waitlist_enabled})
     active = sorted((q for q in questions if q.is_active), key=lambda q: q.position)
-    form = RegistrationForm(slots=slots, questions=active, prefix="preview")
+    notice = privacy.current_notice(event, active)
+    form = RegistrationForm(slots=slots, questions=active, prefix="preview", consent_label=notice.consent_wording)
     for field in form.fields.values():
         field.disabled = True
-    return {"event": event, "form": form, "slots": slots}
+    return {"event": event, "form": form, "slots": slots, "notice": notice}
 
 
 def saved_preview(event):

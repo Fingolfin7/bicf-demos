@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_safe
 
-from . import conf, ics, services, tokens
+from . import conf, ics, privacy, services, tokens
 from .forms import RegistrationForm
 from .models import Answer, Event, Notification, Registration
 
@@ -38,17 +38,29 @@ def _questions(event):
 # ---------------------------------------------------------------- public
 
 
+def _without_consent(data):
+    """A changed notice must be agreed to again, so the old tick is dropped."""
+    data = data.copy()
+    data.pop("consent", None)
+    return data
+
+
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
 def signup(request, slug):
     event = _public_event(slug)
     slots = services.availability(event)
     questions = _questions(event)
+    notice = privacy.current_notice(event, questions)
     is_open = event.registration_open()
     error = None
     if request.method == "POST" and is_open:
-        form = RegistrationForm(request.POST, slots=slots, questions=questions)
-        if form.is_valid():
+        stale = not privacy.token_matches(request.POST.get(privacy.TOKEN_FIELD), event, notice)
+        data = _without_consent(request.POST) if stale else request.POST
+        form = RegistrationForm(data, slots=slots, questions=questions, consent_label=notice.consent_wording)
+        if stale:
+            error = privacy.STALE_MESSAGE
+        elif form.is_valid():
             d = form.cleaned_data
             try:
                 result = services.register(
@@ -61,11 +73,17 @@ def signup(request, slug):
                     consent=d["consent"],
                     submission_key=d["submission_key"],
                     answers=form.answers(),
+                    notice_version=notice.version,
                 )
             except services.RegistrationError as exc:
                 error = str(exc)
+                event.refresh_from_db()
                 slots = services.availability(event)
-                form = RegistrationForm(request.POST, slots=slots, questions=questions)
+                questions = _questions(event)
+                notice = privacy.current_notice(event, questions)
+                data = _without_consent(request.POST) if isinstance(exc, services.StaleNotice) else request.POST
+                form = RegistrationForm(data, slots=slots, questions=questions,
+                                        consent_label=notice.consent_wording)
                 is_open = event.registration_open()
             else:
                 url = reverse("events:thanks", args=[event.slug])
@@ -78,13 +96,15 @@ def signup(request, slug):
                 token = tokens.make(result.registration, tokens.THANKS)
                 return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else ""))
     else:
-        form = RegistrationForm(slots=slots, questions=questions)
+        form = RegistrationForm(slots=slots, questions=questions, consent_label=notice.consent_wording)
     status = 400 if (request.method == "POST" and (error or form.errors)) else 200
     return render(
         request,
         "events/signup.html",
         {"event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
-         "google_calendar_url": _calendar_url(event)},
+         "google_calendar_url": _calendar_url(event), "notice": notice,
+         "notice_token": privacy.make_token(event, notice), "notice_token_field": privacy.TOKEN_FIELD,
+         "privacy_url": privacy.PRIVACY_URL},
         status=status,
     )
 
@@ -102,7 +122,7 @@ def thanks(request, slug):
         "cancel_token": tokens.make(reg, tokens.CANCEL) if owns and reg.is_active else None,
         "offer_token": tokens.make(reg, tokens.OFFER) if owns and reg.status == R.OFFERED else None,
         "event": event, "registration": reg, "duplicate": request.GET.get("dup") == "1",
-        "google_calendar_url": _calendar_url(event),
+        "google_calendar_url": _calendar_url(event), "privacy_url": privacy.PRIVACY_URL,
     }))
 
 
@@ -182,19 +202,24 @@ def organizer_only(view):
 
 def organizer_events_for(user):
     """Events this organizer may see. Templates are never listed. An event with
-    assigned organizers is visible only to them (and superusers); an event without
-    assignments stays visible to everyone holding the organizer permission."""
+    assigned organizers is visible only to them (and superusers). An event without
+    assignments stays visible to everyone holding the organizer permission, unless
+    it is sensitive: sensitive sheets are never shared by default, so only assigned
+    organizers and superusers see them (see ``privacy.can_view_attendees``)."""
     events = Event.objects.filter(is_template=False)
     if user.is_superuser:
         return events
     # Subqueries rather than joins, so per-event counts are never multiplied.
     assigned = Event.objects.filter(organizers__isnull=False).values("pk")
     mine = Event.objects.filter(organizers=user).values("pk")
-    return events.filter(~Q(pk__in=assigned) | Q(pk__in=mine))
+    return events.filter((~Q(pk__in=assigned) & Q(sensitive=False)) | Q(pk__in=mine))
 
 
 def _organizer_event(request, slug):
-    return get_object_or_404(organizer_events_for(request.user), slug=slug)
+    event = get_object_or_404(organizer_events_for(request.user), slug=slug)
+    if not privacy.can_view_attendees(request.user, event):  # second, per-sheet check
+        raise Http404
+    return event
 
 
 @organizer_only

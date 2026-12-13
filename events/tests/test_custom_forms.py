@@ -10,9 +10,9 @@ from django.contrib.auth.models import Permission, User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from events import services
+from events import privacy, services
 from events.forms import MAX_QUESTIONS, TEXT_MAX_LENGTH, TEXTAREA_MAX_LENGTH, RegistrationForm
-from events.models import Answer, FormField, Registration
+from events.models import Answer, Event, FormField, Registration
 
 from .helpers import TEST_SETTINGS, make_event, signup
 
@@ -24,11 +24,20 @@ def name(question):
     return f"q_{question.key.hex}"
 
 
-def base_data(slot_key="main", **extra):
+def notice_token(event):
+    """Signed token for the notice the form shows right now, as a fresh GET would issue."""
+    event = Event.objects.get(pk=event.pk)
+    return privacy.make_token(event, privacy.current_notice(event))
+
+
+def base_data(slot_key="main", event=None, **extra):
+    """Form data. Pass ``event`` for a public POST so it carries a current notice token."""
     data = {
         "slot": slot_key, "name": "Ann Example", "email": "ann@example.test", "phone": "", "notes": "",
         "consent": "on", "submission_key": str(uuid.uuid4()), "website": "",
     }
+    if event is not None:
+        data[privacy.TOKEN_FIELD] = notice_token(event)
     data.update(extra)
     return data
 
@@ -166,7 +175,7 @@ class SignupQuestionViewTests(TestCase):
         self.url = reverse("events:signup", args=[self.event.slug])
 
     def post(self, **extra):
-        return self.client.post(self.url, base_data(slot_key=str(self.slot.key), **extra))
+        return self.client.post(self.url, base_data(slot_key=str(self.slot.key), event=self.event, **extra))
 
     def test_form_shows_questions(self):
         response = self.client.get(self.url)
@@ -187,6 +196,7 @@ class SignupQuestionViewTests(TestCase):
             str(self.qs[0].key): "Vegan", str(self.qs[1].key): "", str(self.qs[2].key): "Small",
             str(self.qs[3].key): "no", str(self.qs[4].key): "", str(self.qs[5].key): "",
         })
+        self.assertEqual(register.call_args.kwargs["notice_version"], privacy.current_notice(self.event).version)
 
     def test_answers_are_snapshotted(self):
         response = self.post(**{
@@ -214,6 +224,9 @@ class SignupQuestionViewTests(TestCase):
         response = self.post(**{name(self.qs[2]): "=HYPERLINK()"})
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Registration.objects.exists())
+        # Rejected by the answer validation itself, not by a missing or stale notice token.
+        self.assertEqual(set(response.context["form"].errors), {name(self.qs[2])})
+        self.assertNotContains(response, privacy.STALE_MESSAGE, status_code=400)
 
     def test_inactive_question_not_shown_or_required(self):
         FormField.objects.filter(pk=self.qs[0].pk).update(is_active=False, required=True)
@@ -232,7 +245,7 @@ class SignupQuestionViewTests(TestCase):
         event, slot = make_event(slug="plain", capacity=2)
         url = reverse("events:signup", args=[event.slug])
         self.assertNotContains(self.client.get(url), "signup__questions")
-        response = self.client.post(url, base_data(slot_key=str(slot.key)))
+        response = self.client.post(url, base_data(slot_key=str(slot.key), event=event))
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Answer.objects.exists())
 
@@ -249,7 +262,7 @@ class StandaloneAndTemplateTests(TestCase):
         self.assertContains(response, f'type="hidden" name="slot" value="{slot.key}"')
         self.assertNotContains(response, 'type="radio"')
         self.assertEqual(self.client.get(reverse("events:calendar", args=[event.slug])).status_code, 404)
-        response = self.client.post(url, base_data(slot_key=str(slot.key)), follow=True)
+        response = self.client.post(url, base_data(slot_key=str(slot.key), event=event), follow=True)
         self.assertEqual(Registration.objects.count(), 1)
         self.assertNotContains(response, "calendar.google.com")
 
@@ -262,7 +275,7 @@ class StandaloneAndTemplateTests(TestCase):
         event, slot = make_event(slug="template", is_template=True)
         for route in ("signup", "calendar", "availability"):
             self.assertEqual(self.client.get(reverse(f"events:{route}", args=[event.slug])).status_code, 404)
-        self.client.post(reverse("events:signup", args=[event.slug]), base_data(slot_key=str(slot.key)))
+        self.client.post(reverse("events:signup", args=[event.slug]), base_data(slot_key=str(slot.key), event=event))
         self.assertFalse(Registration.objects.exists())
         admin = User.objects.create_superuser("root", "root@example.test")
         self.client.force_login(admin)
@@ -287,11 +300,15 @@ class StagingPublicSignupTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'name="email"')
         self.assertContains(response, "name@example.test")
-        bad = self.client.post(self.url, base_data(slot_key=str(self.slot.key), email="person@example.invalid"))
+        bad = self.client.post(self.url, base_data(slot_key=str(self.slot.key), event=self.event,
+                                                   email="person@example.invalid"))
         self.assertEqual(bad.status_code, 400)
         self.assertContains(bad, "@example.test", status_code=400)
         self.assertFalse(Registration.objects.exists())
-        ok = self.client.post(self.url, base_data(slot_key=str(self.slot.key), **{name(self.question): "Blue"}))
+        self.assertIn("email", bad.context["form"].errors)  # the address check ran, not a stale-notice rejection
+        self.assertNotContains(bad, privacy.STALE_MESSAGE, status_code=400)
+        ok = self.client.post(self.url, base_data(slot_key=str(self.slot.key), event=self.event,
+                                                  **{name(self.question): "Blue"}))
         self.assertEqual(ok.status_code, 302)
         self.assertEqual(Registration.objects.get().answers.get().value, "Blue")
 

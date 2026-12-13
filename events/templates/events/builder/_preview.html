@@ -27,6 +27,8 @@
     {% for field in form.extra_questions %}
       {% include "events/builder/_field.html" with field=field %}
     {% endfor %}
+    <h4>Privacy notice (draft for testing)</h4>
+    <ul id="privacy-notice">{% for line in preview.notice.paragraphs %}<li>{{ line }}</li>{% endfor %}</ul>
     {% include "events/builder/_field.html" with field=form.consent %}
     <p><span class="button" aria-disabled="true">Sign up</span> <span class="sheet-field__help">(disabled in preview)</span></p>
   </fieldset>

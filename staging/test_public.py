@@ -7,6 +7,7 @@ from wagtail.images import get_image_model
 from wagtail.models import PageViewRestriction
 
 from church.tests.utils import make_site_tree
+from events import privacy
 from events.models import Registration
 from events.tests.helpers import make_event
 
@@ -44,8 +45,16 @@ class VisitorTests(TestCase):
         response = self.client.get(url)
         self.assertContains(response, slot.label)
         self.assertContains(response, 'name="email"')
+        token = response.context["notice_token"]
         self.assertEqual(Client(enforce_csrf_checks=True).post(url).status_code, 403)
-        self.assertEqual(self.client.post(url).status_code, 400)
+        self.assertEqual(Client(enforce_csrf_checks=True).post(url, {privacy.TOKEN_FIELD: token}).status_code, 403)
+        unsigned = self.client.post(url)  # no notice token: rejected as a stale form
+        self.assertEqual(unsigned.status_code, 400)
+        self.assertContains(unsigned, privacy.STALE_MESSAGE, status_code=400)
+        signed = self.client.post(url, {privacy.TOKEN_FIELD: token})  # signed but empty: field validation runs
+        self.assertEqual(signed.status_code, 400)
+        self.assertNotContains(signed, privacy.STALE_MESSAGE, status_code=400)
+        self.assertIn("consent", signed.context["form"].errors)
         self.assertFalse(Registration.objects.exists())
         for path in (url + 'thanks/', '/signup/cancel/bad/', '/signup/offer/bad/'):
             self.assertEqual(self.client.get(path).status_code, 404)

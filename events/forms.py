@@ -78,9 +78,14 @@ class RegistrationForm(forms.Form):
     # Honeypot: real people leave this empty.
     website = forms.CharField(required=False, widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"}))
 
-    def __init__(self, *args, slots=(), questions=(), **kwargs):
+    def __init__(self, *args, slots=(), questions=(), consent_label=None, **kwargs):
         kwargs.setdefault("initial", {}).setdefault("submission_key", uuid.uuid4())
         super().__init__(*args, **kwargs)
+        if consent_label:
+            # The exact wording shown is also stored with the registration.
+            self.fields["consent"].label = consent_label
+            self.fields["consent"].widget.attrs["aria-describedby"] = "privacy-notice"
+        self.fields["consent"].initial = False  # never ticked in advance
         choices = []
         for s in slots:
             label = s["label"]
