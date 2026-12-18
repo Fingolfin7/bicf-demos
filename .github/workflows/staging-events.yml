@@ -11,11 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Wait for staging and its database to wake up
+        run: |
+          while (( SECONDS < 155 )); do
+            if status=$(curl --silent --show-error --max-time 25 --output health.txt \
+              --write-out '%{http_code}' https://bicf-staging.onrender.com/healthz/) &&
+              [[ "$status" == 200 ]] && grep -qx ok health.txt; then
+              exit 0
+            fi
+            echo "Health check failed after ${SECONDS}s (HTTP $status)"
+            sleep 10
+          done
+          exit 1
       - name: Process waitlists, simulated mail and staging retention
         env:
           TICK_KEY: ${{ secrets.BICF_STAGING_TICK }}
         run: |
           test -n "$TICK_KEY"
-          status=$(curl --silent --show-error --retry 2 --max-time 90 --output /dev/null --write-out '%{http_code}' \
+          status=$(curl --silent --show-error --max-time 90 --output /dev/null --write-out '%{http_code}' \
             -H "Authorization: Bearer $TICK_KEY" -X POST https://bicf-staging.onrender.com/tasks/tick/)
+          echo "Scheduler returned HTTP $status"
           test "$status" = 204
