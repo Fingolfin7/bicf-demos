@@ -130,5 +130,7 @@ def tick(request):
     if jobs.filter(Q(last_run=None) | Q(last_run__lt=now - timedelta(minutes=5))).update(last_run=now):
         from events.notifications import run_scheduler
         run_scheduler()
+        from bulletin.mail import expire_previews
+        expire_previews()
     return HttpResponse(status=204)
 

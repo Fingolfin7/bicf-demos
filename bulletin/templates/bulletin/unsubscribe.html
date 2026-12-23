@@ -1,0 +1,13 @@
+{% extends "bulletin/base.html" %}
+{% block title %}Unsubscribe{% endblock %}
+{% block content %}
+<h1>Announcement emails</h1>
+{% if done %}<p>You’re unsubscribed. Booking messages and phone notifications are unchanged.</p>
+{% else %}
+<form method="post" class="panel">
+  {% csrf_token %}
+  <p>Stop church news and event announcements by email? This won’t change booking messages or phone notifications.</p>
+  <button class="button">Unsubscribe</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -25,3 +25,7 @@
 .bicf-notes p{margin:0 0 .9em}
 .bicf-notes ul{margin:0;padding-left:1.1em;display:grid;gap:8px}
 .bicf-back{margin:clamp(32px,5vw,56px) 0 0}
+.app-return{display:none}
+.installed .app-return{display:block;background:#182a42;color:white;padding:1rem;font-weight:650}
+.installed :is(.x-header,.x-footer){display:none}
+.installed .signup{margin-top:1rem}

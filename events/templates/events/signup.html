@@ -45,7 +45,7 @@
     {% if form.non_field_errors %}<div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
     <p class="badge--sample">Preview only. Use fictional details and an address ending in @example.test, for example ann@example.test. No email will be sent.</p>
-    <form method="post" class="signup__form" novalidate>
+    <form method="post" class="signup__form" {% if not form.is_bound %}data-autofill{% endif %} novalidate>
       {% csrf_token %}
       {{ form.submission_key }}
 
@@ -67,6 +67,7 @@
         </fieldset>
       {% endif %}
 
+      <div class="signup__note"><span data-fill-status></span><a href="/app/details/?signup={{ event.slug|urlencode }}">Manage my autofill details</a></div>
       {% for field in form %}
         {% if field.name == "name" or field.name == "email" or field.name == "phone" or field.name == "notes" %}
           <div class="field">

@@ -35,6 +35,8 @@ OPEN_VIEWS = frozenset({  # any method; views do their own checks
     "recovery_request", "recovery_sent", "recovery_confirm", "recovery_complete",
 })
 PUBLIC_VIEWS = frozenset({  # visitor reads only
+    "bulletin:home", "bulletin:calendar", "bulletin:groups", "bulletin:updates",
+    "bulletin:latest", "bulletin:details", "bulletin:unsubscribe",
     "wagtail_serve", "install", "crossroads", "sw", "favicon", "healthz", "robots",
     "events:signup", "events:calendar", "events:availability", "events:thanks",
     "events:cancel", "events:offer",
@@ -47,7 +49,9 @@ def is_public(request, match):
     name = match.view_name if match else None
     if name in OPEN_VIEWS:
         return True
-    if request.method == "POST" and name in {"events:signup", "events:cancel", "events:offer"}:
+    if request.method == "POST" and name in {"bulletin:details", "bulletin:unsubscribe"}:
+        return True
+    if request.method == "POST" and name in {"events:signup", "events:cancel", "events:offer", "bulletin:device"}:
         # CSRF runs first. The management views additionally verify a purpose-specific signature.
         return True
     if request.method not in READ_METHODS:

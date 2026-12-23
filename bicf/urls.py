@@ -12,6 +12,7 @@ from staging import accounts, privacy, recovery, views
 from . import gate
 
 urlpatterns = [
+    path("app/", include("bulletin.urls")),
     path("install/", TemplateView.as_view(template_name="install_page.html"), name="install"),
     # Route names below feed the staging allowlist in bicf.gate; unnamed routes stay private.
     path("crossroads/", RedirectView.as_view(url="/"), name="crossroads"),

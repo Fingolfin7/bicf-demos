@@ -1,0 +1,21 @@
+{% extends "bulletin/base.html" %}
+{% block title %}Updates{% endblock %}
+{% block content %}
+<h1>Updates</h1>
+<section class="panel" id="notifications" data-key="{{ public_key }}">
+  <h2>Phone notifications</h2>
+  {% csrf_token %}
+  <div id="guide">
+    <ol><li>Open BICF from your home screen. <a href="/install/">Installation guide</a></li>
+    <li>Tap <b>Turn on notifications</b> below.</li>
+    <li>Choose <b>Allow</b> when your device asks.</li></ol>
+    <p>Public church updates can appear on your lock screen. We store a push address and keys for this device until you turn alerts off or the subscription expires. No email needed.</p>
+  </div>
+  <p role="status" id="push-status">You can always read announcements here.</p>
+  <button class="button" id="toggle" hidden>Turn on notifications</button>
+</section>
+<a href="/app/details/#email">Manage email preferences →</a>
+<h2>Announcements</h2>
+{% for notice in notices %}{% include "bulletin/notice.html" %}{% empty %}
+<p>No announcements yet. New updates will appear here.</p>{% endfor %}
+{% endblock %}

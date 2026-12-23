@@ -2,6 +2,34 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 const cacheName = "bicf-offline-v1";
 const fallback = "/static/pwa/offline.html";
 
+worker.addEventListener("push", event => {
+  const notice = event.data?.json();
+  const id = Number(notice?.id) || 0;
+  event.waitUntil((async () => {
+    await worker.registration.showNotification(notice?.title || "BICF update", {
+      body: notice?.body, icon: "/static/pwa/icon-192.png", tag: "bicf-" + id, data: id,
+    });
+    for (const client of await worker.clients.matchAll({ type: "window" })) {
+      client.postMessage({ type: "announcement", id });
+    }
+  })());
+});
+
+worker.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const path = "/app/updates/#notice-" + Number(event.notification.data);
+  event.waitUntil((async () => {
+    const windows = await worker.clients.matchAll({ type: "window" });
+    // Never navigate away from a form someone might be filling in.
+    const app = windows.find(client => /^\/app\/(calendar\/|groups\/|updates\/)?$/.test(new URL(client.url).pathname));
+    if (app) {
+      const target = await app.navigate(path);
+      if (target) { await target.focus(); return; }
+    }
+    await worker.clients.openWindow(path);
+  })());
+});
+
 worker.addEventListener("install", event => {
   event.waitUntil((async () => {
     const response = await fetch(fallback, { credentials: "omit", redirect: "error", cache: "reload" });

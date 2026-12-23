@@ -1,0 +1,6 @@
+<article class="panel news" id="notice-{{ notice.pk }}" data-notice="{{ notice.pk }}">
+  <time>{{ notice.published|date:"j M · H:i" }}</time>
+  <h3>{{ notice.title }}</h3>
+  <p>{{ notice.message|linebreaksbr }}</p>
+  {% if notice.event.is_published and not notice.event.is_template and not notice.event.is_canceled %}<a href="{{ notice.event.get_absolute_url }}?app=1">{{ notice.event.title }} →</a>{% endif %}
+</article>

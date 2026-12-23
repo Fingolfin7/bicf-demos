@@ -1,0 +1,21 @@
+{% extends "bulletin/base.html" %}
+{% block content %}
+<div class="line"><h1>Coming up</h1><span>{{ today|date:"D, j M" }} · Brno</span></div>
+<section class="hero">
+  <strong class="eyebrow">{% if sunday.date == today %}Today{% else %}This Sunday{% endif %} · {{ sunday.date|date:"j F" }}</strong>
+  <h2>{{ sunday.title }}</h2>
+  {% if sunday.sample %}<span class="sample">Sample service</span>{% endif %}
+  <p>{% if sunday.speaker %}Speaking · {{ sunday.speaker }}{% else %}Speaker to be announced{% endif %}</p>
+  {% if sunday.summary %}<p>{{ sunday.summary }}</p>{% endif %}
+  <a href="{{ sunday.map_url }}" rel="noopener" target="_blank"><svg class="icon"><use href="#pin"/></svg>{{ sunday.time }} · {{ sunday.place }} ↗</a>
+</section>
+{% if notice %}<div class="line"><h2>Latest update</h2><a href="/app/updates/">View all →</a></div>
+{% include "bulletin/notice.html" %}
+{% endif %}
+<div class="line"><h2>Upcoming events</h2><a href="/app/calendar/">Calendar →</a></div>
+{% for item in events %}{% include "bulletin/item.html" %}{% empty %}
+<p>More events will appear here when announced. See the calendar for Sunday services.</p>{% endfor %}
+{% include "bulletin/forms.html" %}
+<a class="prompt" href="/app/groups/"><svg class="icon"><use href="#groups"/></svg><span><b>Find a group</b>Regular meetups and signups</span><svg class="icon"><use href="#next"/></svg></a>
+<a class="prompt" href="/app/updates/#notifications"><svg class="icon"><use href="#bell"/></svg><span><b>Phone notifications</b>Manage alerts for church news</span><svg class="icon"><use href="#next"/></svg></a>
+{% endblock %}

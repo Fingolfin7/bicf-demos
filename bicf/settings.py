@@ -23,7 +23,7 @@ BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
 BICF_TEST_RECIPIENT = os.getenv("BICF_TEST_RECIPIENT", "")
 INSTALLED_APPS = [
-    "staging", "events", "church",
+    "staging", "events", "church", "bulletin",
     "wagtail.contrib.settings", "wagtail.contrib.redirects", "wagtail.embeds",
     "wagtail.sites", "wagtail.users", "wagtail.snippets", "wagtail.documents",
     "wagtail.images", "wagtail.search", "wagtail.admin", "wagtail",

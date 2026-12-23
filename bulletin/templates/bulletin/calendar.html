@@ -1,0 +1,24 @@
+{% extends "bulletin/base.html" %}
+{% block title %}Calendar{% endblock %}
+{% block content %}
+<div class="line"><h1>Calendar</h1><a href="/app/calendar/">Today</a></div>
+<section class="month">
+  <div class="line">
+    {% if month|date:"Ym" > today|date:"Ym" %}<a href="?month={{ previous|date:'Y-m' }}" aria-label="Previous month">‹</a>{% else %}<span></span>{% endif %}
+    <h2>{{ month|date:"F Y" }}</h2>
+    <a href="?month={{ following|date:'Y-m' }}" aria-label="Next month">›</a>
+  </div>
+  <div class="grid">
+    {% for day in 'MTWTFSS' %}<b>{{ day }}</b>{% endfor %}
+    {% for week in weeks %}{% for day in week %}
+      {% if day.month != month.month %}<span></span>
+      {% elif day in active %}<a href="#day-{{ day.day }}" {% if day == today %}aria-current="date"{% endif %} aria-label="{{ day|date:'j F' }} events">{{ day.day }}</a>
+      {% else %}<span {% if day == today %}aria-current="date"{% endif %}>{{ day.day }}</span>{% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+</section>
+{% for item in events %}
+  {% ifchanged item.date %}<h2 class="day" id="day-{{ item.date.day }}">{{ item.date|date:"l, j F" }}</h2>{% endifchanged %}
+  {% include "bulletin/item.html" %}
+{% empty %}<p>No more events this month. <a href="?month={{ following|date:'Y-m' }}">Next month →</a></p>{% endfor %}
+{% endblock %}

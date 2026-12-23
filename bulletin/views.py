@@ -1,0 +1,182 @@
+import calendar as dates
+import json
+from datetime import date, timedelta
+
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST, require_safe, require_http_methods
+from django.views.decorators.csrf import ensure_csrf_cookie
+
+from bicf.gate import too_many
+from church import queries
+from church.models import SiteSettings, settings_for
+from events.models import Event
+from events import inbox
+
+from . import push
+from .models import Announcement, Device, EmailPreference, GroupSignup, Sunday
+
+
+def public_sheets():
+    return Event.objects.filter(is_published=True, is_template=False, status=Event.Status.SCHEDULED)
+
+
+def schedule():
+    sheets = {sheet.slug: sheet for sheet in public_sheets().filter(starts_at__gte=timezone.now())}
+    items = []
+    for page in queries.upcoming_events():
+        sheet = sheets.pop(page.signup_slug, None)
+        items.append(dict(date=page.date, title=page.title, time=page.time, place=page.location,
+                          summary=page.summary, sample=page.is_sample or (sheet and sheet.is_sample),
+                          page=page, sheet=sheet))
+    forms = []
+    for sheet in sheets.values():
+        if sheet.standalone:
+            if sheet.registration_open():
+                forms.append(sheet)
+            continue
+        start = sheet.local_starts_at
+        items.append(dict(date=start.date(), title=sheet.title,
+                          time=sheet.time_note or ("All day" if sheet.all_day else start.strftime("%H:%M")),
+                          place=sheet.location, summary=sheet.summary or sheet.intro, sample=sheet.is_sample,
+                          sheet=sheet))
+    return sorted(items, key=lambda item: (item["date"], item["time"])), forms
+
+
+def services(request, start, end):
+    church = settings_for(SiteSettings, request)
+    day = start + timedelta(days=6 - start.weekday())
+    details = {row.date: row for row in Sunday.objects.filter(date__range=(day, end))}
+    while day <= end:
+        sunday = details.get(day)
+        yield dict(date=day, title=sunday.topic if sunday else "Sunday service", service=True,
+                   time=church.service_time, place=church.venue, summary=sunday.notes if sunday else "",
+                   speaker=sunday.speaker if sunday else "", sample=sunday and sunday.sample,
+                   map_url=church.map_url, address=church.address)
+        day += timedelta(days=7)
+
+
+def notices():
+    return Announcement.objects.select_related("event")
+
+
+@require_safe
+def home(request):
+    today = queries.prague_today()
+    events, forms = schedule()
+    sunday = next(services(request, today, today + timedelta(days=6)))
+    return render(request, "bulletin/home.html", {
+        "sunday": sunday, "events": events[:4], "forms": forms, "notice": notices().first(),
+        "today": today,
+    })
+
+
+@require_safe
+def calendar(request):
+    today = queries.prague_today()
+    try:
+        month = date.fromisoformat(request.GET.get("month", "") + "-01")
+        if not 1900 <= month.year <= 2100:
+            raise ValueError
+    except ValueError:
+        month = today.replace(day=1)
+    following = (month + timedelta(days=32)).replace(day=1)
+    end = following - timedelta(days=1)
+    events, _ = schedule()
+    items = [item for item in events if month <= item["date"] <= end]
+    items.extend(services(request, max(today, month), end))
+    items.sort(key=lambda item: (item["date"], item["time"]))
+    return render(request, "bulletin/calendar.html", {
+        "today": today, "month": month, "previous": month - timedelta(days=1), "following": following,
+        "weeks": dates.Calendar().monthdatescalendar(month.year, month.month),
+        "active": {item["date"] for item in items}, "events": items,
+    })
+
+
+@require_safe
+def groups(request):
+    links = {link.group_id: link.sheet for link in GroupSignup.objects.select_related("sheet")
+             .filter(sheet__in=public_sheets()) if link.sheet.registration_open()}
+    groups = queries.sorted_groups()
+    return render(request, "bulletin/groups.html", {
+        "groups": [(g, links.get(g.pk)) for g in groups if g.slug != "sunday"],
+        "forms": [s for s in public_sheets().filter(standalone=True).exclude(pk__in=[s.pk for s in links.values()])
+                  if s.registration_open()],
+    })
+
+
+@ensure_csrf_cookie
+@require_safe
+def updates(request):
+    return render(request, "bulletin/updates.html", {
+        "notices": notices()[:50], "public_key": push.public_key(),
+    })
+
+
+@require_safe
+def latest(request):
+    return JsonResponse({"id": Announcement.objects.values_list("pk", flat=True).first() or 0})
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def details(request):
+    owner = request.user if inbox.allowed(request.user) else None
+    if owner:
+        preference = EmailPreference.objects.filter(owner=owner).first()
+    else:
+        preference = EmailPreference.objects.filter(owner=None, pk=request.session.get("demo_preference")).first()
+    if request.method == "POST":
+        if too_many("bulletin:preferences", 60):
+            return HttpResponse(status=429)
+        if request.POST.get("scope") != ("owner" if owner else "preview"):
+            return HttpResponse("Your session changed. Reload My details and try again.", status=400)
+        news, events = request.POST.get("news") == "on", request.POST.get("events") == "on"
+        if not (news or events):
+            if preference:
+                preference.delete()
+            if not owner:
+                request.session.pop("demo_preference", None)
+        elif owner:
+            EmailPreference.objects.update_or_create(owner=owner, defaults={"news": news, "events": events})
+        else:
+            preference = preference or EmailPreference()
+            preference.news, preference.events = news, events
+            preference.save()
+            request.session["demo_preference"] = preference.pk
+        request.session["email_saved"] = True
+        return redirect(reverse("bulletin:details") + "#email")
+    return render(request, "bulletin/details.html", {
+        "owner": owner, "preference": preference, "saved": request.session.pop("email_saved", False),
+    })
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def unsubscribe(request, token):
+    if request.method == "POST":
+        EmailPreference.objects.filter(token=token).delete()
+    return render(request, "bulletin/unsubscribe.html", {"done": request.method == "POST"})
+
+
+@require_POST
+def device(request):
+    if too_many("bulletin:devices", 120):
+        return HttpResponse(status=429)
+    if request.content_type != "application/json" or len(request.body) > 4096:
+        return HttpResponse(status=400)
+    try:
+        data = json.loads(request.body)
+        endpoint, keys = push.validate_subscription(data)
+        action = data["action"]
+    except (ValueError, KeyError, TypeError):
+        return HttpResponse(status=400)
+    if action == "subscribe":
+        Device.objects.update_or_create(endpoint=endpoint, defaults={"keys": keys})
+    elif action == "unsubscribe":
+        Device.objects.filter(endpoint=endpoint, keys=keys).delete()
+    elif action == "status":
+        return JsonResponse({"active": Device.objects.filter(endpoint=endpoint, keys=keys).exists()})
+    else:
+        return HttpResponse(status=400)
+    return HttpResponse(status=204)

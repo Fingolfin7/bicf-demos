@@ -94,7 +94,8 @@ def signup(request, slug):
                 elif str(result.registration.public_id) not in request.session.get("own_bookings", []):
                     return render(request, "events/duplicate.html", {"event": event})
                 token = tokens.make(result.registration, tokens.THANKS)
-                return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else ""))
+                app = "&app=1" if request.GET.get("app") == "1" else ""
+                return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else "") + app)
     else:
         form = RegistrationForm(slots=slots, questions=questions, consent_label=notice.consent_wording)
     status = 400 if (request.method == "POST" and (error or form.errors)) else 200

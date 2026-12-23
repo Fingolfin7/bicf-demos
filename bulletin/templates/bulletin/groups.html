@@ -1,0 +1,18 @@
+{% extends "bulletin/base.html" %}
+{% block title %}Groups{% endblock %}
+{% block content %}
+<h1>Groups</h1>
+<p>Regular gatherings in Brno. Check with the group before your first visit, especially over holidays.</p>
+{% include "bulletin/forms.html" %}
+{% for group, sheet in groups %}
+{% ifchanged group.day %}<h2 class="day">{{ group.day }}</h2>{% endifchanged %}
+<article class="panel">
+  <h3>{{ group.name }}</h3>
+  <p>{{ group.time }} · {{ group.place }}</p>
+  <p>{{ group.frequency }}</p>
+  <details><summary>About the group</summary><p>{{ group.description }}</p><p>{{ group.audience }}</p></details>
+  {% if sheet %}<a class="button" href="{{ sheet.get_absolute_url }}?app=1">{% if sheet.is_sample %}Sample · {% endif %}Sign up</a>
+  {% elif group.page.live %}<a href="{{ group.page.url }}">Group details ↗</a>{% endif %}
+</article>
+{% empty %}<p>Group details will appear here when available.</p>{% endfor %}
+{% endblock %}

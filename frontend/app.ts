@@ -15,6 +15,14 @@
   const platform = ios ? "ios" : /Android/.test(ua) ? "android" : "";
   if (platform) document.querySelector(`[data-platform="${platform}"]`)?.setAttribute("data-yours", "");
   if (matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone) {
+    // Older home-screen installs retain the original start URL.
+    if (location.pathname === "/" && window.top === window.self) {
+      location.replace("/app/");
+      return;
+    }
+    if (!location.pathname.startsWith("/app/")) {
+      document.body.classList.add("installed");
+    }
     say("BICF is already installed and open as an app.");
   }
 

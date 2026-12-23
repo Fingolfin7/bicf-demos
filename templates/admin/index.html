@@ -2,6 +2,12 @@
 {% load inbox_tools %}
 {% block content %}
 {% if user.is_superuser %}
+<div class="module"><h2>BICF app</h2>
+  <p><a href="{% url 'admin:bulletin_announcement_add' %}">Publish an announcement or send a phone alert</a></p>
+  <p><a href="{% url 'admin:bulletin_announcement_changelist' %}">View delivery results</a> ·
+     <a href="{% url 'admin:bulletin_sunday_changelist' %}">Sunday speakers</a> ·
+     <a href="{% url 'admin:bulletin_groupsignup_changelist' %}">Group signups</a></p>
+</div>
 {% can_send_test user as can_test_mail %}
 {% if can_test_mail %}
 <div class="module"><h2>Event emails</h2>

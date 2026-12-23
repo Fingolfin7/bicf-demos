@@ -18,7 +18,8 @@
     <script src="{% static 'js/site.js' %}" defer></script>
     {% block extra_head %}{% endblock %}
   </head>
-  <body class="{% block body_class %}{% endblock %}">
+  <body class="{% if request.GET.app == '1' %}installed {% endif %}{% block body_class %}{% endblock %}">
+    <a class="app-return" href="/app/">← Back to BICF app</a>
     <a class="x-skip" href="#main">Skip to content</a>
     <header class="x-header">
       <a class="x-brand" href="{{ crossroads.links.home }}" aria-label="{{ crossroads.settings.name }}, home">
