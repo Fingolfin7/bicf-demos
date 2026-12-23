@@ -80,7 +80,7 @@
       <div class="x-footer__q x-footer__q--2">
         <p class="x-label">Every {{ s.service_day }}</p>
         <p class="x-footer__big">{{ s.service_time|friendly_time }}</p>
-        <p>{{ s.venue }}<br>{{ s.address }}<br><a href="{{ s.map_url }}" rel="noopener">Open in Mapy.cz</a></p>
+        <p>{{ s.venue }}<br>{{ s.address }}<br><a href="https://www.google.com/maps/search/?api=1&amp;query={{ s.address|urlencode }}" rel="noopener">Google Maps</a> · <a href="{{ s.map_url }}" rel="noopener">Mapy.cz</a></p>
       </div>
       <div class="x-footer__q x-footer__q--3">
         <div>

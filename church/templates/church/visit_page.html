@@ -13,9 +13,16 @@
           <li><span class="x-steps__n">{{ forloop.counter }}</span><h3>{{ d.value.step }}</h3><p>{{ d.value.detail }}</p></li>
           {% endfor %}
         </ol>
-        <p class="x-muted">{{ s.venue }}, {{ s.address }}. <a class="x-arrow" href="{{ s.map_url }}" rel="noopener">Open in Mapy.cz</a></p>
+        <div class="x-walk">
+          <h3>{{ s.venue }} · {{ s.address }}</h3>
+          {% if s.is_majak %}<p>For the direct walk from Haškova, follow the blue line. Google Maps may suggest a longer route.</p>{% endif %}
+          <div>
+            <a class="x-btn" href="https://www.google.com/maps/search/?api=1&amp;query={{ s.address|urlencode }}" rel="noopener">Google Maps ↗</a>
+            <a class="x-btn x-btn--line" href="{{ s.map_url }}" rel="noopener">Mapy.cz ↗</a>
+          </div>
+        </div>
       </div>
-      {% include 'church/includes/route_map.html' with cls='x-map' %}
+      {% if s.is_majak %}{% include 'church/includes/route_map.html' %}{% endif %}
     </div>
   </section>
 

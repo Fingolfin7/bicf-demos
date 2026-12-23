@@ -1,5 +1,5 @@
 const worker = self as unknown as ServiceWorkerGlobalScope;
-const cacheName = "bicf-offline-v1";
+const cacheName = "bicf-offline-v2";
 const fallback = "/static/pwa/offline.html";
 
 worker.addEventListener("push", event => {

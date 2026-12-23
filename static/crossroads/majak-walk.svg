@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-161 -65 380 657" width="380" height="657" role="img" aria-labelledby="title desc">
+  <title id="title">Haškova to Maják Center, Brno-Lesná</title>
+  <desc id="desc">The footpath runs north, west of BILLA and Hotel JeštěBrno, to Dusíkova 5. North is up. Map data © OpenStreetMap contributors, openstreetmap.org/copyright.</desc>
+  <!-- Local metres east and south of 49.23692, 16.62326. Simplified OpenStreetMap
+       footprints and paths. Footways 27169250, 1315680769 and 97610123. -->
+  <defs>
+    <path id="walk" d="M52 362 37 369 34 360 32 355 34 349 31 327 28 299 23 250 19 216 18 128 18 70 23 46 24 27 23 14 4 14"/>
+    <path id="arrow" d="M-5 2 0 -3 5 2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#162c42;font-weight:700}
+      .road text{font-size:14px;fill:#465870;font-weight:500;paint-order:stroke;stroke:white;stroke-width:4;stroke-linejoin:round}
+      .place{font-size:16px;paint-order:stroke;stroke:#fff;stroke-width:4;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect x="-161" y="-65" width="380" height="510" fill="#f3f2ea"/>
+  <g fill="#d5e9d4">
+    <path d="M-161 -65H55L35 -11 11 -5 -17 -4 -43 -2 -63 15 -161 30Z"/>
+    <path d="M-161 -40 -106 15 -111 126 -124 202 -161 187Z"/>
+    <path d="M-161 202 -100 235 -50 237 -50 218 -11 218 0 129 16 129 22 261 -103 265 -101 285 -161 282Z"/>
+    <path d="M56 215 181 217 235 205 235 219 193 235 129 242 129 237 62 245Z"/>
+    <path d="M-161 372 -122 388 -86 423 12 390 4 367 -55 366 -100 342 -161 349Z"/>
+    <path d="M-115 445 21 410 27 445ZM46 430 98 445H44ZM155 390 235 387V439Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="16" d="M-167 459 30 395 162 350 245 323"/>
+    <path stroke-width="11" d="M33 27 245 31M40 254 142 244 196 238 245 222M142 244 150 324 162 350 173 381 245 377M30 395 39 421 39 428 31 452M105 211H150L151 172Q155 157 171 157H208L209 94Q210 81 224 80L240 81"/>
+    <path stroke-width="6" d="M-98 39 -90 27H33M-22 28 -25 183M-96 86 -96 68 -23 71M-73 106 -24 106M22 27V0M105 28V84H53V47H105M200 30 199 93 113 90M105 211 100 210 97 198 98 127 29 126 28 197 29 200 51 200 53 187 97 188M29 200 40 254 51 327Q53 332 58 331L126 324 133 327M150 324 88 342 56 350 34 360 26 367 30 395M108 350 38 373 27 376 17 296 3 288 -71 293 -85 283 -85 272 10 269M61 404 235 451"/>
+    <path stroke-width="3" d="M35 -65 33 27M18 199 29 200M-161 202 -117 229 -60 239 4 254 24 260M-56 231 -3 232 19 190M-3 232 23 250 40 254M48 212 54 243 56 252M49 220 129 223 142 211M54 243 110 237 169 231 234 213M68 212 65 241 66 251M28 299 40 308 48 307M40 308 30 318M34 349 44 342 70 333 69 328 143 319 138 253 133 250 54 259M23 338 -25 338 -46 330 -72 320M-161 412 25 356M-161 442 9 392 38 383 146 346M146 333 76 354 37 369 38 383 43 396M179 344 183 355"/>
+  </g>
+  <g fill="#dcdedc" stroke="#cdd1ce" stroke-width=".8" stroke-linejoin="round">
+    <path d="M37 -37H52V-5H36ZM66 -49 235 -46V9L65 6ZM45 3H51V18H45Z"/>
+    <path d="M-101 50 -85 30 -30 31V62L-101 60ZM-91 75 -30 76V92H-74V109H-101V92H-91ZM-101 109H-80V119H-31V138H-101ZM-101 149H-31V175H-101ZM-84 199 -14 201 -13 142H0V197H-11V217H-72V232H-90V224H-78V216H-84Z"/>
+    <path d="M33 36 87 37V44H48L47 90H32ZM62 59H87V73H62ZM32 96H91V115H32ZM113 39H195V51H190V76L117 75V50H113Z"/>
+    <path d="M34 135H51V152H33ZM77 135H94V153H76ZM33 180H50V197H33ZM57 203H62V192L93 193V213L57 210Z"/>
+    <path d="M114 119 192 120 189 132 142 134 138 198 111 195ZM167 205V179H179V173H231V201H218V207ZM157 267 219 242 220 256 199 274 203 309 171 316Z"/>
+    <path d="M-73 275H10V281H-73ZM-87 296H-75V306H-70V301L-19 299V293L-4 292 -2 336H-15V318L-70 320V306H-73V338H-85ZM4 349 16 345 19 353 7 356ZM13 376H17V381H13Z"/>
+    <path d="M52 266 133 257 134 273 55 281Z"/>
+    <path fill="#fce4a0" stroke="#dbbd6b" d="M55 281 129 274 131 286 119 288 121 304 131 303 127 321 70 327 65 316 62 287 56 288Z"/>
+    <path fill="#ffcf4c" stroke="#b37b00" stroke-width="1.5" d="M-46 10 -17 11V-4H18V6H-11V21H-46Z"/>
+  </g>
+  <g fill="#c6d4c3">
+    <path d="M-70 240 -50 238 -48 220 -11 219 -11 225 -49 236Z"/>
+    <path d="M18 331 13 292 21 291 27 330Z"/>
+  </g>
+  <g fill="#ced4d8">
+    <path d="M31 260 38 259 47 322 40 324ZM46 260 52 260 61 322 54 323ZM27 210 31 209 38 250 32 251ZM38 211 48 210 54 245 45 248Z"/>
+    <path d="M43 352 72 342 118 332 89 342 45 357ZM55 374 138 346 139 350 57 379Z"/>
+  </g>
+  <g fill="none" stroke="white" stroke-width="1" stroke-dasharray="1.5 4">
+    <path stroke-width="6" d="M35 263 43 323M49 263 58 322M30 212 36 249M43 213 49 246M45 355 71 345 106 335M57 376 137 349"/>
+  </g>
+  <g class="road" text-anchor="middle">
+    <text transform="translate(121 33) rotate(1)">Dusíkova</text>
+    <text transform="translate(110 252) rotate(-6)">Majdalenky</text>
+    <text transform="translate(145 329) rotate(-17)">Brechtova</text>
+    <text transform="translate(-41 424) rotate(-19)">Okružní</text>
+    <text transform="translate(204 126) rotate(-89)">Dusíkova</text>
+  </g>
+  <g class="place" text-anchor="middle">
+    <text x="100" y="207">Hotel JeštěBrno</text>
+    <text x="93" y="306">BILLA</text>
+  </g>
+  <g stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path stroke="#fff" stroke-width="12" d="M23 27V0"/>
+    <use href="#walk" stroke="white" stroke-width="14"/>
+    <use href="#walk" stroke="#0871c5" stroke-width="9"/>
+    <use href="#arrow" transform="translate(29 310) rotate(-6)"/>
+    <use href="#arrow" transform="translate(19 209)"/>
+    <use href="#arrow" transform="translate(18 92)"/>
+  </g>
+  <g fill="#172f4a" stroke="white" stroke-width="2">
+    <circle cx="52" cy="362" r="16"/>
+    <path fill="#fff" stroke="none" d="M46 352H58Q60 352 60 355V368H58V371H55V368H49V371H46V368H44V355Q44 352 46 352Z"/>
+    <path stroke="none" d="M46 355H58V362H46Z"/>
+    <circle cx="48" cy="365" r="1.3" stroke="none"/><circle cx="56" cy="365" r="1.3" stroke="none"/>
+    <path fill="#0871c5" d="M0 1C-5 -6 -19 -18 -19 -30A19 19 0 0 1 19 -30C19 -18 5 -6 0 1Z"/>
+    <path d="M0 -42V-16M-11 -33H11" stroke-width="4"/>
+  </g>
+  <g font-size="19" paint-order="stroke" stroke="#fff" stroke-width="5" stroke-linejoin="round">
+    <text x="-27" y="-33" text-anchor="end">Maják Center</text>
+    <text x="-27" y="-12" text-anchor="end" font-size="16" font-weight="400">Dusíkova 5</text>
+    <text x="78" y="399">Haškova</text>
+    <text x="78" y="418" font-size="15">Bus stop</text>
+  </g>
+  <g transform="translate(190 -31)" fill="#172f4a">
+    <circle r="21" fill="white"/>
+    <path d="M0 -17 7 2 0 -1 -7 2Z"/>
+    <text text-anchor="middle" y="14" font-size="12">N</text>
+  </g>
+  <g transform="translate(-132 364)" fill="#172f4a">
+    <text font-size="13" y="-7">50 m</text>
+    <path d="M0 -4V0H50V-4" stroke="#172f4a" stroke-width="2" fill="none"/>
+  </g>
+  <!-- Enlargement of the approach from the footpath at the end of Dusíkova. -->
+  <g transform="translate(-161 445)">
+    <rect width="380" height="147" fill="#f3f2ea"/>
+    <path fill="#d5e9d4" d="M0 0H292V74H0ZM270 116H380V147H270Z"/>
+    <path fill="#dcdedc" d="M0 120H104V147H0ZM334 0H380V81H334ZM320 121H380V147H320Z"/>
+    <path fill="#dee2e4" d="M179 46H306V99H179Z"/>
+    <path fill="#ffda66" stroke="#bc8412" stroke-width="2" d="M39 59H151V15H277V47H181V92H39Z"/>
+    <path fill="none" stroke="#fff" stroke-width="18" d="M0 106H380M295 106V0M309 106V147"/>
+    <path fill="none" stroke="#0871c5" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" d="M309 151V106H295V70H223"/>
+    <use href="#arrow" transform="translate(309 130)"/>
+    <use href="#arrow" transform="translate(259 70) rotate(-90)"/>
+    <circle cx="223" cy="70" r="7" fill="#0871c5" stroke="white" stroke-width="2.5"/>
+    <text x="159" y="37" font-size="16">Maják Center</text>
+    <text x="37" y="31" font-size="16">Final turn</text>
+    <text x="64" y="112" font-size="15" style="font-weight:500;fill:#465870">Dusíkova</text>
+    <text x="203" y="93" font-size="14">Courtyard</text>
+    <text x="227" y="139" font-size="14">Footpath</text>
+    <path stroke="#182a42" stroke-width="3" d="M0 0H380"/>
+  </g>
+</svg>

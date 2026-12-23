@@ -89,9 +89,27 @@ class PageRenderingTests(TempMediaMixin, TestCase):
         html = self.client.get("/visit/").content.decode()
         self.assertIn("Every Sunday at 5 pm at the Maják Center", html)
         self.assertIn("Get to the Haškova stop", html)
+        self.assertIn("Turn left into the courtyard", html)
+        self.assertIn("majak-walk.svg", html)
+        self.assertIn("OpenStreetMap contributors", html)
+        self.assertIn("www.google.com/maps/search/?api=1&amp;query=Dus%C3%ADkova", html)
+        self.assertIn("mapy.cz/zakladni", html)
+        self.assertNotIn("google.com/maps/dir", html)
+        self.assertNotIn("<iframe", html)
         self.assertIn("/contact/?topic=meet#form", html)
         self.assertIn("What should I wear?", html)
         self.assertIn("<title>Plan a visit | BICF</title>", html)
+
+    def test_visit_does_not_show_majak_walk_at_another_address(self):
+        self.tree["home"].add_child(instance=VisitPage(title="Visit", slug="visit"))
+        settings = SiteSettings.for_site(Site.objects.get(is_default_site=True))
+        settings.address = "New address, Brno"
+        settings.map_url = "https://mapy.com/example"
+        settings.save()
+        response = self.client.get("/visit/")
+        self.assertNotContains(response, "majak-walk.svg")
+        self.assertContains(response, "query=New%20address%2C%20Brno")
+        self.assertContains(response, "https://mapy.com/example")
 
     def test_settings_changes_show_everywhere(self):
         s = SiteSettings.for_site(Site.objects.get(is_default_site=True))

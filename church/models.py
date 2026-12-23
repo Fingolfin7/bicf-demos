@@ -48,12 +48,12 @@ def image_field(help_text=""):
 DEFAULT_DIRECTIONS = [
     ("direction", {"step": "Get to the Haškova stop",
                    "detail": "The stop to look up is Haškova, in Lesná. IDOS will show you the best connection from where you are."}),
-    ("direction", {"step": "Walk up Majdalenky",
-                   "detail": "Take the path in front of the BILLA supermarket, heading north up Majdalenky."}),
-    ("direction", {"step": "Keep straight on to Dusíkova",
-                   "detail": "Follow the path past the Infinit wellness centre until it meets Dusíkova. It's about a five-minute walk."}),
+    ("direction", {"step": "Find the path beside BILLA",
+                   "detail": "Start on the supermarket side of Okružní. Take the footpath away from the bus stops, keeping BILLA on your right."}),
+    ("direction", {"step": "Stay on the footpath",
+                   "detail": "Continue straight past Majdalenky to Dusíkova. The walk from the stop is about 400 metres."}),
     ("direction", {"step": "Maják is on your left",
-                   "detail": "It's the yellow building at Dusíkova 5. If you're driving, there's a car park on Dusíkova."}),
+                   "detail": "At Dusíkova, follow the short lane down to the yellow building at number 5. Turn left into the courtyard."}),
 ]
 
 
@@ -82,6 +82,11 @@ class SiteSettings(BaseSiteSetting):
     youtube = models.URLField(max_length=500, blank=True, default="https://www.youtube.com/@bICFBRNO")
     instagram = models.URLField(max_length=500, blank=True, default="https://www.instagram.com/bicf_brno/")
     directions = StreamField([("direction", DirectionBlock())], blank=True, default=default_directions)
+
+    @property
+    def is_majak(self):
+        # The illustrated walk only applies to this venue.
+        return self.address.split(",")[0].strip().casefold() in {"dusíkova 5", "dusíkova 824/5"}
 
     panels = [
         MultiFieldPanel([FieldPanel("name"), FieldPanel("short_name"), FieldPanel("tagline"), FieldPanel("intro"), FieldPanel("mission")], heading="Who we are"),
