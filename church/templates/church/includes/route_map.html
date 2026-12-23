@@ -1,7 +1,12 @@
 {% load static %}
 <figure class="x-map" aria-label="Walk from Haškova to Maják Center">
-  <img src="{% static 'crossroads/majak-walk.svg' %}" width="380" height="657"
-       alt="From the Haškova stop on the BILLA side of Okružní, follow the path north with BILLA on your right. Continue to Dusíkova. Follow the short lane into the courtyard on the left at the yellow Maják Center.">
+  {% static 'crossroads/majak-walk.svg' as map_url %}
+  <picture>
+    {# Some browsers don't pass the document's motion preference to SVG images. #}
+    <source media="(prefers-reduced-motion: reduce)" srcset="{{ map_url }}#still">
+    <img src="{{ map_url }}" width="380" height="657"
+         alt="From the Haškova stop on the BILLA side of Okružní, follow the path north with BILLA on your right. Continue to Dusíkova. Follow the short lane into the courtyard on the left at the yellow Maják Center.">
+  </picture>
   <figcaption>
     <strong>Haškova to Maják Center</strong>
     <span>About 400 m · 5 minutes on foot</span>

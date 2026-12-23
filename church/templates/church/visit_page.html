@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load wagtailcore_tags crossroads_tags %}
+{% block body_class %}x-visit-page{% endblock %}
 {% block content %}
   {% with s=crossroads.settings %}
   {% include 'church/includes/pagehead.html' with title=page.title lead=lead image=page.image %}

@@ -1,15 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-161 -65 380 657" width="380" height="657" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="-161 -65 380 657" width="380" height="657" role="img" aria-labelledby="title desc">
   <title id="title">Haškova to Maják Center, Brno-Lesná</title>
   <desc id="desc">The footpath runs north, west of BILLA and Hotel JeštěBrno, to Dusíkova 5. North is up. Map data © OpenStreetMap contributors, openstreetmap.org/copyright.</desc>
   <!-- Local metres east and south of 49.23692, 16.62326. Simplified OpenStreetMap
        footprints and paths. Footways 27169250, 1315680769 and 97610123. -->
   <defs>
     <path id="walk" d="M52 362 37 369 34 360 32 355 34 349 31 327 28 299 23 250 19 216 18 128 18 70 23 46 24 27 23 14 4 14"/>
+    <path id="turn" d="M309 151V106H295V70H223"/>
     <path id="arrow" d="M-5 2 0 -3 5 2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
     <style>
       text{font-family:Arial,sans-serif;fill:#162c42;font-weight:700}
       .road text{font-size:14px;fill:#465870;font-weight:500;paint-order:stroke;stroke:white;stroke-width:4;stroke-linejoin:round}
       .place{font-size:16px;paint-order:stroke;stroke:#fff;stroke-width:4;stroke-linejoin:round}
+      .trail{display:none}
+      @media (prefers-reduced-motion:no-preference) {
+        svg:not(:target) .trail{display:inline;fill:none;stroke:white;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:1 21;animation:walk 1.2s linear infinite}
+        @keyframes walk{to{stroke-dashoffset:-22}}
+      }
     </style>
   </defs>
   <rect x="-161" y="-65" width="380" height="510" fill="#f3f2ea"/>
@@ -64,6 +70,7 @@
     <path stroke="#fff" stroke-width="12" d="M23 27V0"/>
     <use href="#walk" stroke="white" stroke-width="14"/>
     <use href="#walk" stroke="#0871c5" stroke-width="9"/>
+    <use href="#walk" class="trail"/>
     <use href="#arrow" transform="translate(29 310) rotate(-6)"/>
     <use href="#arrow" transform="translate(19 209)"/>
     <use href="#arrow" transform="translate(18 92)"/>
@@ -99,7 +106,8 @@
     <path fill="#dee2e4" d="M179 46H306V99H179Z"/>
     <path fill="#ffda66" stroke="#bc8412" stroke-width="2" d="M39 59H151V15H277V47H181V92H39Z"/>
     <path fill="none" stroke="#fff" stroke-width="18" d="M0 106H380M295 106V0M309 106V147"/>
-    <path fill="none" stroke="#0871c5" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" d="M309 151V106H295V70H223"/>
+    <use href="#turn" fill="none" stroke="#0871c5" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+    <use href="#turn" class="trail"/>
     <use href="#arrow" transform="translate(309 130)"/>
     <use href="#arrow" transform="translate(259 70) rotate(-90)"/>
     <circle cx="223" cy="70" r="7" fill="#0871c5" stroke="white" stroke-width="2.5"/>
