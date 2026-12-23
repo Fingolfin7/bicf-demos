@@ -79,6 +79,18 @@ class ReadingTests(TestCase):
                 self.assertContains(page, url)
         self.assertContains(self.client.get("/app/details/"), 'value="dark"')
 
+    def test_only_app_pages_and_app_signups_load_theme_preferences(self):
+        event, _ = make_event(title="Sample lunch")
+        signup = f"/signup/{event.slug}/"
+        for path in ("/", "/install/", signup):
+            page = self.client.get(path)
+            self.assertNotContains(page, "/static/js/theme.js")
+            self.assertNotContains(page, "/static/pwa/theme.css")
+        for path in ("/app/", "/app/details/", signup + "?app=1"):
+            page = self.client.get(path)
+            self.assertContains(page, "/static/js/theme.js")
+            self.assertContains(page, "/static/pwa/theme.css")
+
     def test_manual_highlights_preview_publish_restrict_and_hide(self):
         self.client.force_login(self.editor)
         home = HomePage.objects.get()

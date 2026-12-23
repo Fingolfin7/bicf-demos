@@ -32,7 +32,6 @@
 .app-install-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;font:700 16px var(--sans);text-decoration:none;white-space:nowrap;color:#fff;background:#182a42}
 .app-install-link svg{width:18px;height:18px}
 .app-install-link:hover{background:#005e9f}
-[data-theme=dark] .app-install-link{background:#8ed2ff;color:#10243a}
 @media(min-width:961px) and (max-width:1220px){
   .x-header{gap:12px;padding-inline:20px}
   .x-nav>ul>li>a,.x-nav .more summary{padding-inline:8px;font-size:16px}
@@ -51,3 +50,10 @@
 }
 @media(max-width:355px){.app-install-link svg{display:none}}
 @media(display-mode:standalone){.app-install-link{display:none}.x-header .x-menu-btn{margin-left:auto}}
+.reading-card{display:flex;gap:16px;align-items:center;border:1px solid var(--line);padding:16px;border-radius:14px;margin:20px 0;overflow-wrap:anywhere}
+.reading-card img{max-width:28%;height:auto;border-radius:8px}
+.social{margin-top:24px}
+.social div{display:flex;flex-wrap:wrap;gap:4px 16px}
+.social a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:650}
+.social svg{width:20px;height:20px;fill:currentColor}
+.social h2{margin-bottom:6px;font-size:18px}
