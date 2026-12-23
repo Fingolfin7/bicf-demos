@@ -94,8 +94,8 @@
           <li><a href="mailto:{{ s.email }}">{{ s.email }}</a></li>
           <li><a href="{{ crossroads.links.contact }}">Contact form</a></li>
           <li><a href="{{ crossroads.links.prayer }}">Prayer box</a></li>
-          {% if s.facebook %}<li><a href="{{ s.facebook }}" rel="noopener">Facebook</a></li>{% endif %}
         </ul>
+        {% include "social.html" %}
         <div class="x-footer__install">{% include 'install.html' %}</div>
         <p class="x-footer__legal">© {{ crossroads.year }} {{ s.short_name }}. <a href="{{ crossroads.links.privacy }}">Privacy</a> · {% if request.user.is_superuser %}<a href="/staff/privacy/">Privacy requests</a> · <a href="/staff/retention/">Automatic deletion</a> · <a href="/staff/staging/pendingrequest/">Account requests</a> · {% endif %}{% if perms.wagtailadmin.access_admin %}<a href="/admin/">Edit site</a>{% elif perms.events.view_attendees %}<a href="/organizer/events/">Organizer</a>{% elif not request.user.is_authenticated %}<a href="/review/">Volunteer sign in</a>{% endif %}</p>
       </div>

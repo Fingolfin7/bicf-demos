@@ -16,7 +16,7 @@ def preview(apps, schema_editor):
         title="Request a welcome pack", standalone=True, is_sample=True, is_published=True,
         starts_at=(timezone.localtime() + timedelta(days=365)).replace(hour=18, minute=0, second=0, microsecond=0),
         privacy_purpose="to demonstrate a fictional welcome pack request",
-        intro="Try autofill with a fictional address. Nothing will be mailed. Use an @example.test email.",
+        intro="Try your saved address and T-shirt size. Nothing will be mailed.",
     ))
     if not created:
         return

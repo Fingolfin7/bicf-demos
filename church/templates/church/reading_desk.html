@@ -1,0 +1,23 @@
+{% extends "wagtailadmin/base.html" %}
+{% block titletag %}Articles &amp; newsletters{% endblock %}
+{% block content %}
+{% include "wagtailadmin/shared/header.html" with title="Articles & newsletters" icon="doc-full" %}
+<div class="nice-padding">
+  {% if can_add %}
+    <p><a class="button" href="{% url 'wagtailadmin_pages:add' 'church' 'newsletterpage' parent.pk %}?next={{ next|urlencode }}">New Friday newsletter</a>
+    <a class="button button-secondary" href="{% url 'wagtailadmin_pages:add' 'church' 'thoughtpage' parent.pk %}?next={{ next|urlencode }}">New article</a></p>
+  {% endif %}
+  <p>Use <strong>Text</strong> for headings, lists and links. Add a <strong>Photo</strong> to upload an image or <strong>Link preview</strong> for a featured link. Drag sections into order. Preview on mobile before publishing.</p>
+  <p>Published posts appear in <a href="/app/read/">Read</a>. Only include public information. Sending email or phone alerts is a separate staff action.</p>
+  <div style="overflow:auto"><table class="listing">
+    <thead><tr><th>Title</th><th>Type</th><th>Issue date</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>{% for post in posts %}
+      <tr><td class="title"><a href="{% url 'wagtailadmin_pages:edit' post.pk %}?next={{ next|urlencode }}">{{ post.get_admin_display_title }}</a><br>{{ post.author }}</td>
+        <td>{{ post.kind }}</td><td>{{ post.date|date:"j M Y" }}</td><td>{{ post.status_string }}</td>
+        <td>{% if post.pk in public %}<a href="{% url 'bulletin:story' post.pk %}">Read in app</a>
+        {% if user.is_superuser %} · <a href="{% url 'admin:bulletin_announcement_add' %}?reading={{ post.pk }}&amp;title={{ post.title|truncatechars:80|urlencode }}&amp;message={{ post.excerpt|truncatechars:240|urlencode }}">Announce</a>{% endif %}{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5">No posts yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

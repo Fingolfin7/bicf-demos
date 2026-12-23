@@ -1,0 +1,29 @@
+.reading-card{display:flex;gap:16px;align-items:center;border:1px solid var(--line);padding:16px;border-radius:14px;margin:20px 0;overflow-wrap:anywhere}
+.reading-card img{max-width:28%;height:auto;border-radius:8px}
+html[data-theme=dark]{
+  color-scheme:dark;--surface:#192637;--paper:#0e1723;--ink:#f3f6fc;--soft:#bccbdd;
+  --ink-soft:var(--soft);--mist:#233c56;--line:#314257;--blue-tint:var(--mist);
+  --logo-ink:#f3f6fc;--logo-cross:#d9ecff;--logo-bar:#62baff
+}
+[data-theme=dark] body{background:var(--paper);color:var(--ink)}
+[data-theme=dark] body[data-tab]{--blue:#87ccff}
+[data-theme=dark] :is(.panel,.row,.prompt,.month,nav[aria-label=App],.signup__option,.signup__consent,.signup__questions .field--checkbox,.bicf-get,.x-card){background:var(--surface)}
+[data-theme=dark] :is(.button,.signup button){background:#086aab;color:white}
+[data-theme=dark] :is(.grid a,.x-prose a,.x-prose blockquote,.x-arrow,.x-pagehead a,.signup a,.signup__privacy a){color:#90ceff}
+[data-theme=dark] :is(.signup .field:not(.field--checkbox),#profile) :is(input:not([type=checkbox]),textarea,select){background:#0e1723;color:var(--ink);border-color:#62758d}
+[data-theme=dark] .signup :is(.signup__option,.signup__consent,.field--checkbox):has(:checked){background:var(--mist)}
+[data-theme=dark] .signup .field-error{background:#562630;color:#ffd9df}
+[data-theme=dark] :is(.x-header,.x-menu,.more__list){background:var(--surface);color:var(--ink)}
+[data-theme=dark] .hero{border:1px solid var(--line)}
+[data-theme=dark] .hero a{color:white}
+[data-theme=dark] .x-btn{color:#fff;background:#086aab}
+[data-theme=dark] :is(.x-footer__q,.x-prayer,.x-skip,.x-sample){background:#152335;color:white}
+[data-theme=dark] :is(.x-map figcaption,.x-datecross>span,.x-sheet,.bf,.bs-form,.bf-input:focus,.bs-field input:focus){background:var(--surface)}
+[data-theme=dark] .x-quads__badge{color:#182a42}
+[data-theme=dark] :is(.x-thought__verse,.x-hero__title span,.x-label,.bs-live){color:#8ed2ff}
+[data-theme=dark] .x-section--blue .x-label{color:white}
+.social{margin-top:24px}
+.social div{display:flex;flex-wrap:wrap;gap:4px 16px}
+.social a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:650}
+.social svg{width:20px;height:20px;fill:currentColor}
+.social h2{margin-bottom:6px;font-size:18px}

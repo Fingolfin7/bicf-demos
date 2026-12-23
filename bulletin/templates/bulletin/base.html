@@ -17,24 +17,26 @@
     <symbol id="bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7m5 10q2 3 4 0"/></symbol>
     <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0z"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
     <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
   </svg>
   <header class="mast"><a href="/app/">{% include "church/includes/logo.html" %}</a>
-    <a class="alerts" href="/app/updates/#notifications" aria-label="Notification settings"><svg class="icon"><use href="#bell"/></svg></a>
+    <a class="profile-link" href="/app/details/" {% if request.resolver_match.url_name == "details" %}aria-current="page"{% endif %}><svg class="icon"><use href="#person"/></svg>My details</a>
   </header>
   <main>
     <div id="offline-warning" role="status" hidden>You're offline. Reconnect for updates and signups.</div>
     <a id="fresh" href="/app/updates/" hidden>New announcement · Read now →</a>
     {% block content %}{% endblock %}
     {% if user.is_superuser %}<p><a href="/staff/bulletin/announcement/add/">Publish an announcement</a></p>{% endif %}
+    {% if perms.wagtailadmin.access_admin %}<p><a href="/admin/reading/">Edit articles and newsletters</a></p>{% endif %}
   </main>
   {% with tab=request.resolver_match.url_name %}
   <nav aria-label="App">
     <a href="/app/" {% if tab == 'home' %}aria-current="page"{% endif %}><svg class="icon"><use href="#home"/></svg>Home</a>
     <a href="/app/calendar/" {% if tab == 'calendar' %}aria-current="page"{% endif %}><svg class="icon"><use href="#calendar"/></svg>Calendar</a>
     <a href="/app/groups/" {% if tab == 'groups' %}aria-current="page"{% endif %}><svg class="icon"><use href="#groups"/></svg>Groups</a>
+    <a href="/app/read/" {% if tab == 'reading' or tab == 'story' %}aria-current="page"{% endif %}><svg class="icon"><use href="#book"/></svg>Read</a>
     <a href="/app/updates/" {% if tab == 'updates' %}aria-current="page"{% endif %}><svg class="icon"><use href="#bell"/></svg>Updates</a>
-    <a href="/app/details/" {% if tab == 'details' %}aria-current="page"{% endif %}><svg class="icon"><use href="#person"/></svg>My details</a>
   </nav>
   {% endwith %}
 </body>

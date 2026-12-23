@@ -1,0 +1,22 @@
+{% extends "bulletin/base.html" %}{% load crossroads_tags %}
+{% block title %}Read{% endblock %}
+{% block content %}
+<div class="line"><h1>Read</h1><a href="/app/details/#email">Email preferences</a></div>
+<div class="filters">
+  <a href="/app/read/" {% if not category %}aria-current="page"{% endif %}>All</a>
+  <a href="?type=newsletters" {% if category == 'newsletters' %}aria-current="page"{% endif %}>Newsletters</a>
+  <a href="?type=articles" {% if category == 'articles' %}aria-current="page"{% endif %}>Articles</a>
+</div>
+{% for post in posts %}
+<a class="panel publication" href="{% url 'bulletin:story' post.pk %}" data-story="{{ post.pk }}-{{ post.live_revision_id }}">
+  {% if post.image %}{% picture post.image sizes="136px" loading="lazy" %}{% endif %}
+  <small>{{ post.kind }} · {{ post.date|date:"j M Y" }} <span hidden>· Read</span></small>
+  <h2>{{ post.title }}</h2><p>{{ post.excerpt|truncatewords:23 }}</p>
+  <strong>{{ post.author }}</strong>
+</a>
+{% empty %}<p>No posts in this section yet.</p>{% endfor %}
+<div class="line">
+  {% if posts.has_previous %}<a href="?type={{ category }}&amp;page={{ posts.previous_page_number }}">← Newer</a>{% endif %}
+  {% if posts.has_next %}<a href="?type={{ category }}&amp;page={{ posts.next_page_number }}">Older →</a>{% endif %}
+</div>
+{% endblock %}

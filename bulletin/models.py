@@ -31,6 +31,8 @@ class GroupSignup(models.Model):
 class Announcement(models.Model):
     title = models.CharField(max_length=80)
     message = models.TextField(max_length=240)
+    reading = models.ForeignKey("wagtailcore.Page", blank=True, null=True, on_delete=models.SET_NULL,
+                                verbose_name="Article or newsletter")
     event = models.ForeignKey("events.Event", blank=True, null=True, on_delete=models.SET_NULL,
                               limit_choices_to={"is_template": False, "is_published": True, "status": "scheduled"})
     published = models.DateTimeField(auto_now_add=True)
@@ -62,4 +64,5 @@ class EmailPreference(models.Model):
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True)
     news = models.BooleanField(default=False)
     events = models.BooleanField(default=False)
+    newsletters = models.BooleanField(default=False)
     updated = models.DateTimeField(auto_now=True)

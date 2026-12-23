@@ -1,5 +1,39 @@
 (() => {
   const tab = document.body.dataset.tab;
+  const slides = document.querySelector<HTMLElement>(".slides");
+  const controls = document.querySelector<HTMLElement>(".controls");
+  if (slides && controls && slides.children.length > 1) {
+    controls.hidden = false;
+    const buttons = controls.querySelectorAll("button");
+    const cards = [...slides.querySelectorAll<HTMLElement>(".slide")];
+    let index = 0;
+    const sync = () => {
+      index = Math.round(slides.scrollLeft / (cards[1].offsetLeft - cards[0].offsetLeft));
+      controls.querySelector("span")!.textContent = (index + 1) + " / " + cards.length;
+      buttons[0].disabled = index <= 0;
+      buttons[1].disabled = index >= cards.length - 1;
+    };
+    buttons.forEach(button => button.addEventListener("click", () => {
+      const card = cards[index + Number(button.dataset.step)];
+      if (card) slides.scrollTo({ left: card.offsetLeft - cards[0].offsetLeft,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }));
+    slides.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", sync);
+    sync();
+  }
+  function readingHistory() {
+    try {
+      const key = "bicf.read.v1";
+      const current = document.querySelector<HTMLElement>("[data-reading]")?.dataset.reading;
+      const history: string[] = JSON.parse(localStorage.getItem(key) || "[]");
+      if (current && !history.includes(current)) localStorage.setItem(key, JSON.stringify([...history, current].slice(-100)));
+      document.querySelectorAll<HTMLElement>("[data-story]").forEach(link => {
+        link.querySelector<HTMLElement>("small span")!.hidden = !history.includes(link.dataset.story!);
+      });
+    } catch { /* Reading also works without storage. */ }
+  }
+  window.addEventListener("pageshow", readingHistory);
   const fresh = document.querySelector<HTMLAnchorElement>("#fresh")!;
   let latest = Number(document.querySelector<HTMLElement>("[data-notice]")?.dataset.notice || 0);
   let initialized = tab === "home" || tab === "updates";

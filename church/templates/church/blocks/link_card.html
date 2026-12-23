@@ -1,0 +1,7 @@
+{% load crossroads_tags %}
+{% if value.url|slice:":8" == 'https://' or value.url|slice:":7" == 'http://' %}
+<a href="{{ value.url }}" class="reading-card" target="_blank" rel="noopener noreferrer">
+  {% if value.image %}{% picture value.image sizes="160px" alt="" loading="lazy" %}{% endif %}
+  <span><strong>{{ value.title }} ↗</strong>{% if value.description %}<br>{{ value.description }}{% endif %}</span>
+</a>
+{% endif %}

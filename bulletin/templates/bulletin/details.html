@@ -2,6 +2,11 @@
 {% block title %}My details{% endblock %}
 {% block content %}
 <h1>My details</h1>
+<fieldset class="panel appearance"><legend>Appearance</legend>
+  <label><input type="radio" name="theme" value="system" checked> System</label>
+  <label><input type="radio" name="theme" value="light"> Light</label>
+  <label><input type="radio" name="theme" value="dark"> Dark</label>
+</fieldset>
 <p>Save your details for event and group signups or <a href="#email">manage email preferences</a>.</p>
 <form class="panel" id="profile" autocomplete="off">
   <h2>Signup autofill</h2>
@@ -46,7 +51,8 @@
   {% endif %}
   <label><input type="checkbox" name="news" {% if preference.news %}checked{% endif %}> Church news</label>
   <label><input type="checkbox" name="events" {% if preference.events %}checked{% endif %}> Event announcements</label>
-  <p>Uncheck both and save to unsubscribe. Booking confirmations and reminders are separate.</p>
+  <label><input type="checkbox" name="newsletters" {% if preference.newsletters %}checked{% endif %}> Friday newsletters</label>
+  <p>Uncheck all and save to unsubscribe. Booking confirmations and reminders are separate.</p>
   <button class="button">Save email preferences</button>
   {% if saved %}<p role="status">{% if preference %}Email preferences saved.{% else %}Announcement emails are off.{% endif %}</p>{% endif %}
 </form>

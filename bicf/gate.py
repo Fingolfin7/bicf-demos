@@ -37,6 +37,7 @@ OPEN_VIEWS = frozenset({  # any method; views do their own checks
 PUBLIC_VIEWS = frozenset({  # visitor reads only
     "bulletin:home", "bulletin:calendar", "bulletin:groups", "bulletin:updates",
     "bulletin:latest", "bulletin:details", "bulletin:unsubscribe",
+    "bulletin:reading", "bulletin:story",
     "wagtail_serve", "install", "crossroads", "sw", "favicon", "healthz", "robots",
     "events:signup", "events:calendar", "events:availability", "events:thanks",
     "events:cancel", "events:offer",

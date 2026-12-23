@@ -36,7 +36,8 @@ class AppTests(TestCase):
         GroupSignup.objects.create(group=Group.objects.get(slug="young-adults"), sheet=standalone)
         home = self.client.get("/app/")
         self.assertContains(home, "Taylor")
-        self.assertContains(home, "Carols by candlelight", count=1)
+        self.assertContains(home, "<h3>Carols by candlelight</h3>", count=1)
+        self.assertContains(home, "<b>Carols by candlelight</b>", count=1)
         self.assertContains(home, event.get_absolute_url())
         self.assertContains(home, "Closes " + date_format(timezone.localtime(standalone.closes_at), "j M Y"))
         for hidden in ["Duplicate sheet", "Private event", "Canceled event", "Private template", "Old picnic"]:

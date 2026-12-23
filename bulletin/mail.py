@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.html import escape, format_html, linebreaks
 
 from events import inbox, notifications
+from church.models import NewsletterPage
 from .models import Announcement, EmailPreference
 
 executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bulletin-mail")
@@ -21,6 +22,8 @@ def expire_previews():
 
 def message(notice, target=None, token=None):
     url = settings.SITE_URL + reverse("bulletin:updates") + f"#notice-{notice.pk}"
+    if notice.reading_id:
+        url = settings.SITE_URL + reverse("bulletin:story", args=[notice.reading_id])
     stop = settings.SITE_URL + (reverse("bulletin:unsubscribe", args=[token]) if token else
                                reverse("bulletin:details") + "#email")
     body = f"{notice.message}\n\nRead the announcement\n{url}\n\nUnsubscribe\n{stop}"
@@ -35,6 +38,8 @@ def message(notice, target=None, token=None):
 def deliver(notice):
     expire_previews()
     category = "events" if notice.event_id else "news"
+    if notice.reading_id and isinstance(notice.reading.specific, NewsletterPage):
+        category = "newsletters"
     subscribers = EmailPreference.objects.filter(updated__lte=notice.published, **{category: True})
     backend = notifications.get_backend()
     results = []

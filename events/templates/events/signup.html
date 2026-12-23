@@ -1,16 +1,18 @@
-{% extends "base.html" %}
+{% extends signup_base|default:"base.html" %}
 {% load tz %}
 
 {% block title %}{% if event.standalone %}{{ event.title }}{% else %}Sign up: {{ event.title }}{% endif %}{% endblock %}
 
 {% block content %}
-<section class="signup{% if event.standalone %} signup--standalone{% endif %}">
+<link rel="stylesheet" href="/static/pwa/signup.css">
+<section class="signup signup--entry{% if event.standalone %} signup--standalone{% endif %}">
   <header class="signup__header">
-    {% if event.is_sample %}<p class="badge badge--sample">Sample event – not a real registration</p>{% endif %}
+    <div class="signup__type">{% if event.is_sample %}Sample · {% endif %}{% if event.standalone %}Signup form{% else %}Event registration{% endif %}</div>
     <h1>{{ event.title }}</h1>
     {% if event.standalone %}
       <p class="signup__when">
-        Responses close <time datetime="{{ event.closes_at|date:'c' }}">{% timezone "Europe/Prague" %}{{ event.closes_at|date:"l j F Y, H:i" }}{% endtimezone %}</time>
+        <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+        Responses close <time datetime="{{ event.closes_at|date:'c' }}">{% timezone "Europe/Prague" %}{{ event.closes_at|date:"j M Y · H:i" }}{% endtimezone %}</time>
         {% if event.location %}<br>{{ event.location }}{% endif %}
       </p>
     {% else %}
@@ -38,13 +40,10 @@
       </ul>
     {% endif %}
   {% else %}
-    <p class="notice notice--offline" data-requires-connection>
-      Sending this form needs an internet connection. If you are offline, your registration will not be sent.
-    </p>
+    <noscript><p>Sending this form needs an internet connection.</p></noscript>
     {% if error %}<p class="notice notice--error" role="alert">{{ error }}</p>{% endif %}
     {% if form.non_field_errors %}<div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
-    <p class="badge--sample">Preview only. Use fictional details and an address ending in @example.test, for example ann@example.test. No email will be sent.</p>
     <form method="post" class="signup__form" {% if not form.is_bound %}data-autofill data-review="{{ review_key }}"{% endif %} novalidate>
       {% csrf_token %}
       {{ form.submission_key }}
@@ -67,9 +66,12 @@
         </fieldset>
       {% endif %}
 
-      <div class="signup__note"><span data-fill-status></span><a href="/app/details/?signup={{ event.slug|urlencode }}">Manage my autofill details</a></div>
+      <section class="signup__group" aria-labelledby="contact-title">
+      <div class="signup__heading"><h2 id="contact-title">Contact details</h2><a href="/app/details/?signup={{ event.slug|urlencode }}">Edit autofill</a></div>
+      {% if '@example.test' not in event.intro %}<p class="signup__demo">Demo only · Use fictional details and an <strong>@example.test</strong> email.</p>{% endif %}
+      <span data-fill-status></span>
       {% for field in form %}
-        {% if field.name == "name" or field.name == "email" or field.name == "phone" or field.name == "notes" %}
+        {% if field.name == "name" or field.name == "email" or field.name == "phone" %}
           <div class="field">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
@@ -77,9 +79,11 @@
           </div>
         {% endif %}
       {% endfor %}
+      </section>
 
       {% if form.extra_questions %}
-        <div class="signup__questions">
+        <div class="signup__questions signup__group">
+          <h2>Additional details</h2>
           {% for field in form.extra_questions %}
             {% if field.field.kind == "checkbox" %}
               <div class="field field--checkbox field--question">
@@ -100,8 +104,12 @@
         </div>
       {% endif %}
 
-      <section class="signup__privacy" aria-labelledby="privacy-notice-title">
-        <h2 id="privacy-notice-title">Privacy notice (draft for testing)</h2>
+      <details class="signup__group" {% if form.notes.value or form.notes.errors %}open{% endif %}>
+        <summary>Add a note (optional)</summary>
+        <div class="field"><label for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>{{ form.notes }}{{ form.notes.errors }}</div>
+      </details>
+      <section class="signup__privacy signup__group" aria-labelledby="privacy-notice-title">
+        <h2 id="privacy-notice-title">Privacy notice · Draft</h2>
         <p data-review-status hidden></p>
         <ul id="privacy-notice" class="signup__notice">
           {% for line in notice.paragraphs %}<li>{{ line }}</li>{% endfor %}

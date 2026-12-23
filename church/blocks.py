@@ -360,6 +360,46 @@ class ContentStreamBlock(blocks.StreamBlock):
     button = ButtonBlock()
 
 
+class LinkCardBlock(ProseBlock):
+    title = blocks.CharBlock(max_length=120)
+    url = blocks.URLBlock(max_length=500, help_text="Paste the public web address.")
+    description = blocks.CharBlock(required=False, max_length=250)
+    image = ImageChooserBlock(required=False)
+
+    class Meta:
+        template = "church/blocks/link_card.html"
+        icon = "link"
+        label = "Link preview"
+        description = "Embed a link with your own title, description and optional photo."
+        preview_value = {"title": "BICF in Brno", "url": "https://www.bicf.cz/"}
+
+
+class ReadingStreamBlock(ContentStreamBlock):
+    link_card = LinkCardBlock()
+
+
+class FeatureImage(blocks.StructBlock):
+    image = ImageChooserBlock(required=False, help_text="Optional cover instead of the original photo.")
+    alt = blocks.CharBlock(required=False, label="Photo description", max_length=180)
+
+
+class AppHighlights(blocks.StreamBlock):
+    photo = blocks.StructBlock([
+        ("image", ImageChooserBlock()),
+        ("alt", blocks.CharBlock(max_length=180, label="Photo description")),
+        ("title", blocks.CharBlock(max_length=80, label="Caption")),
+        ("url", blocks.URLBlock(required=False, label="Optional web link")),
+    ], icon="image", label="Photo")
+    page = blocks.StructBlock([
+        ("page", blocks.PageChooserBlock(page_type=["church.EventPage", "church.ThoughtPage", "church.NewsletterPage"])),
+        ("cover", FeatureImage()),
+    ], icon="doc-full", label="Article, newsletter or event")
+    sheet = blocks.StructBlock([
+        ("signup", blocks.ChoiceBlock(choices=queries.signup_choices, label="Signup sheet")),
+        ("cover", FeatureImage()),
+    ], icon="form", label="Event or signup sheet")
+
+
 class DirectionBlock(blocks.StructBlock):
     step = blocks.CharBlock(max_length=80)
     detail = blocks.TextBlock(max_length=400)

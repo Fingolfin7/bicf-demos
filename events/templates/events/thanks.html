@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends signup_base|default:"base.html" %}
 
 {% block title %}{% if registration.status == "waitlisted" %}On the waitlist{% else %}Registered{% endif %}: {{ event.title }}{% endblock %}
 

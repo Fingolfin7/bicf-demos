@@ -1,0 +1,13 @@
+{% extends "bulletin/base.html" %}{% load crossroads_tags wagtailcore_tags %}
+{% block title %}{{ page.title }}{% endblock %}
+{% block content %}
+<a href="/app/read/">← All posts</a>
+<article class="story" data-reading="{{ page.pk }}-{{ page.live_revision_id }}">
+  <small>{{ page.kind }} · {{ page.date|date:"j F Y" }}</small>
+  <h1>{{ page.title }}</h1><p>{{ page.author }}</p>
+  {% if page.image %}{% picture page.image sizes="640px" alt="" %}{% endif %}
+  {% if page.scripture %}<blockquote>{{ page.scripture }}</blockquote>{% endif %}
+  {% for block in page.body %}{% include_block block with block_id=block.id %}{% empty %}<p>{{ page.excerpt }}</p>{% endfor %}
+</article>
+<a class="button" href="/app/read/">More to read</a>
+{% endblock %}

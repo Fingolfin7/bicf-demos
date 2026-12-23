@@ -11,7 +11,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.utils.cache import add_never_cache_headers
 from wagtail.admin.forms import WagtailAdminPageForm
-from wagtail.admin.panels import FieldPanel, HelpPanel, MultiFieldPanel
+from wagtail.admin.panels import FieldPanel, HelpPanel, MultiFieldPanel, ObjectList, TabbedInterface
 from wagtail.contrib.settings.models import BaseSiteSetting, register_setting
 from wagtail.fields import StreamField
 from wagtail.images import get_image_model_string
@@ -20,7 +20,7 @@ from wagtail.models import Page, Site
 from wagtail.search import index
 
 from . import queries
-from .blocks import ContentStreamBlock, DirectionBlock, FAQBlock, HomeStreamBlock
+from .blocks import AppHighlights, ContentStreamBlock, DirectionBlock, FAQBlock, HomeStreamBlock, ReadingStreamBlock
 from .forms import FORMS
 
 IMAGE_MODEL = get_image_model_string()
@@ -79,12 +79,14 @@ class SiteSettings(BaseSiteSetting):
     map_url = models.URLField(max_length=500, default="https://mapy.cz/zakladni?q=Dus%C3%ADkova%205%2C%20Brno")
     email = models.EmailField(default="we-are@bicf.cz")
     facebook = models.URLField(max_length=500, blank=True, default="https://www.facebook.com/BrnoInternationalChristianFellowship")
+    youtube = models.URLField(max_length=500, blank=True, default="https://www.youtube.com/@bICFBRNO")
+    instagram = models.URLField(max_length=500, blank=True, default="https://www.instagram.com/bicf_brno/")
     directions = StreamField([("direction", DirectionBlock())], blank=True, default=default_directions)
 
     panels = [
         MultiFieldPanel([FieldPanel("name"), FieldPanel("short_name"), FieldPanel("tagline"), FieldPanel("intro"), FieldPanel("mission")], heading="Who we are"),
         MultiFieldPanel([FieldPanel("service_day"), FieldPanel("service_time"), FieldPanel("venue"), FieldPanel("address"), FieldPanel("area"), FieldPanel("map_url")], heading="Sunday service"),
-        MultiFieldPanel([FieldPanel("email"), FieldPanel("facebook")], heading="Contact"),
+        MultiFieldPanel([FieldPanel("email"), FieldPanel("youtube"), FieldPanel("instagram"), FieldPanel("facebook")], heading="Contact"),
         FieldPanel("directions", heading="Directions on the visit page"),
     ]
 
@@ -253,13 +255,36 @@ class CrossroadsPage(Page):
 class HomePage(CrossroadsPage):
     is_creatable = True
     body = StreamField(HomeStreamBlock(), blank=True, help_text="Add, remove and drag sections to reorder the home page.")
+    highlight_mode = models.CharField(max_length=12, default="auto", choices=[
+        ("auto", "Automatic — community photo, next event, newsletter and article"),
+        ("manual", "Choose cards below"), ("hidden", "Hide highlights"),
+    ])
+    highlights = StreamField(AppHighlights(), blank=True, help_text=(
+        "Choose cards above to use this list. Drag to reorder. Only public, current items appear. "
+        "Use the App home preview, then publish Home to update the app."))
 
     content_panels = Page.content_panels + [FieldPanel("body")]
+    edit_handler = TabbedInterface([
+        ObjectList(content_panels, heading="Content"),
+        ObjectList([FieldPanel("highlight_mode"), FieldPanel("highlights")], heading="App highlights"),
+        ObjectList(Page.promote_panels, heading="Promote"),
+        ObjectList(Page.settings_panels, heading="Settings"),
+    ])
     parent_page_types = ["wagtailcore.Page"]
     max_count = 1
 
     class Meta:
         verbose_name = "home page"
+
+    @property
+    def preview_modes(self):
+        return [("", "Website"), ("app", "App home")]
+
+    def serve_preview(self, request, mode_name):
+        if mode_name == "app":
+            from bulletin.views import render_home
+            return render_home(request, self)
+        return super().serve_preview(request, mode_name)
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
@@ -464,7 +489,7 @@ class ThoughtIndexPage(CrossroadsPage):
 
     content_panels = Page.content_panels + [FieldPanel("lead")]
     parent_page_types = ["church.HomePage"]
-    subpage_types = ["church.ThoughtPage"]
+    subpage_types = ["church.ThoughtPage", "church.NewsletterPage"]
     max_count = 1
 
     class Meta:
@@ -480,14 +505,14 @@ class ThoughtIndexPage(CrossroadsPage):
         return context
 
 
-class ThoughtPage(CrossroadsPage):
+class ReadingPage(CrossroadsPage):
     is_creatable = True
-    date = models.DateField()
+    date = models.DateField(default=queries.prague_today)
     author = models.CharField(max_length=120)
     excerpt = models.TextField(max_length=500)
     image = image_field()
     scripture = models.TextField(blank=True, help_text="A Bible verse shown above the text.")
-    body = StreamField(ContentStreamBlock(), blank=True)
+    body = StreamField(ReadingStreamBlock(), blank=True, help_text="Add text, photos, link previews, events and signup sheets.")
 
     content_panels = Page.content_panels + [
         FieldPanel("date"), FieldPanel("author"), FieldPanel("excerpt"), FieldPanel("image"), FieldPanel("scripture"), FieldPanel("body"),
@@ -497,8 +522,23 @@ class ThoughtPage(CrossroadsPage):
     subpage_types = []
 
     class Meta:
-        verbose_name = "reflection"
+        abstract = True
 
     @property
     def meta_description(self):
         return self.excerpt
+
+
+class ThoughtPage(ReadingPage):
+    kind = "Article"
+
+    class Meta:
+        verbose_name = "article"
+
+
+class NewsletterPage(ReadingPage):
+    kind = "Newsletter"
+    template = "church/thought_page.html"
+
+    class Meta:
+        verbose_name = "Friday newsletter"

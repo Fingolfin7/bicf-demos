@@ -1,0 +1,45 @@
+/* The same registration form is used in the installed app and on the visitor site. */
+.signup--entry{
+  --sheet-bg:#fff;--field-bg:#f7f9fc;--stroke:#ced8e2;--sub:#50647a;--accent:#0567a9;
+  width:min(100% - 36px,620px);font:16px/1.48 'Archivo Variable',sans-serif;
+  margin:36px auto 64px;color:var(--ink);box-sizing:border-box
+}
+[data-theme=dark] .signup--entry{
+  --sheet-bg:#192637;--field-bg:#111e2c;--stroke:#3d5267;--sub:#b1c3d6;--accent:#89cdff
+}
+[data-tab] .signup--entry{margin:0 auto;width:100%}
+.signup--entry :is(h1,h2,p,ul){margin:0}
+.signup--entry .signup__header{border:0;padding:4px 0 22px;display:grid;gap:10px}
+.signup--entry .signup__type{font-size:12px;line-height:1.25;color:var(--accent);font-weight:730;text-transform:uppercase;letter-spacing:.1em}
+.signup--entry h1{font-size:clamp(29px,6.6vw,36px);font-stretch:91%;font-weight:740;letter-spacing:-.035em;line-height:1.09}
+.signup--entry :is(h2,legend){font-size:20px;line-height:1.25;letter-spacing:-.025em;font-weight:720}
+.signup--entry .signup__header p{font-size:15px;color:var(--sub)}
+.signup--entry .signup__header .signup__when{font-size:14px;font-weight:550}
+.signup__when svg{vertical-align:-3px;margin-right:3px}
+.signup--entry .signup__form{display:flex;flex-direction:column;gap:16px}
+.signup--entry .signup__group,.signup--entry .signup__options{padding:clamp(16px,4vw,24px);background:var(--sheet-bg);border-radius:18px;border:1px solid var(--line);margin:0;min-width:0}
+.signup--entry .signup__group:not(details){display:grid;gap:16px}
+.signup--entry .signup__options legend{float:left;width:100%}
+.signup--entry .signup__option{clear:both;border-radius:10px;margin-bottom:8px;font-size:15px;border:1px solid var(--stroke)}
+.signup__heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.signup__heading a,.signup--entry summary{font-weight:650;font-size:15px;color:var(--accent);text-decoration:none;cursor:pointer}
+.signup--entry summary{list-style-position:inside}
+.signup--entry details[open] summary{margin-bottom:12px}
+.signup--entry .signup__demo,.signup--entry [data-fill-status],.signup--entry .hint{font-size:14px;color:var(--sub);margin-top:-6px}
+.signup--entry .signup__options .hint{margin-top:8px}
+.signup--entry [data-fill-status]:empty{display:none}
+.signup--entry .field{min-width:0}
+.signup--entry .field:not(.field--checkbox) label{font-size:15px;font-weight:600;margin-bottom:6px}
+.signup--entry .field:not(.field--checkbox) :is(input,textarea,select),
+[data-theme=dark] .signup--entry .field:not(.field--checkbox) :is(input,textarea,select){
+  display:block;font:400 16px/1.4 'Archivo Variable',sans-serif;padding:11px 12px;color:var(--ink);
+  border:1px solid var(--stroke);border-radius:10px;box-sizing:border-box;background:var(--field-bg)
+}
+.signup--entry .field:not(.field--checkbox) :is(input,textarea,select):focus{outline:2px solid var(--accent);outline-offset:1px}
+.signup--entry .signup__notice{display:grid;gap:9px;font-size:14px;color:var(--sub);padding-left:17px}
+.signup--entry .signup__consent{font-size:15px;align-items:flex-start;border-radius:12px;padding:12px;gap:10px}
+.signup--entry .signup__consent input{align-self:flex-start;margin:2px 0}
+.signup--entry .signup__privacy-link{flex-basis:100%}
+.signup--entry .signup__form button{font:650 17px 'Archivo Variable',sans-serif;border-radius:13px;width:100%;padding:16px;background:#066eb5;color:white}
+.signup--entry .signup__form button[hidden]{display:none}
+.signup--entry .signup__form button:hover{background:#005e9f}

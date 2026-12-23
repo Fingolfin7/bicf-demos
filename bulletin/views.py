@@ -3,19 +3,23 @@ import json
 from datetime import date, timedelta
 
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.core.paginator import Paginator
+from django.db import models
 from django.urls import reverse
+from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe, require_http_methods
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from bicf.gate import too_many
 from church import queries
-from church.models import SiteSettings, settings_for
+from church.models import HomePage, NewsletterPage, SiteSettings, ThoughtPage, settings_for
+from wagtail.models import Page
 from events.models import Event
 from events import inbox
 
-from . import push
+from . import highlights, push
 from .models import Announcement, Device, EmailPreference, GroupSignup, Sunday
 
 
@@ -58,17 +62,48 @@ def services(request, start, end):
         day += timedelta(days=7)
 
 
+def publications():
+    return Page.objects.type(ThoughtPage, NewsletterPage).live().public()
+
+
 def notices():
-    return Announcement.objects.select_related("event")
+    return Announcement.objects.select_related("event", "reading").filter(
+        models.Q(reading=None) | models.Q(reading__in=publications()))
+
+
+@require_safe
+def reading(request):
+    category = request.GET.get("type")
+    models_to_show = {"articles": [ThoughtPage], "newsletters": [NewsletterPage]}
+    posts = []
+    for model in models_to_show.get(category, [ThoughtPage, NewsletterPage]):
+        posts.extend(model.objects.live().public().select_related("image").defer("body"))
+    posts.sort(key=lambda post: (post.date, post.pk), reverse=True)
+    return render(request, "bulletin/reading.html", {
+        "posts": Paginator(posts, 12).get_page(request.GET.get("page")),
+        "category": category if category in models_to_show else "",
+    })
+
+
+@require_safe
+def story(request, pk):
+    post = get_object_or_404(publications(), pk=pk).specific
+    return render(request, "bulletin/story.html", {"page": post})
 
 
 @require_safe
 def home(request):
+    return render_home(request, HomePage.objects.live().public().first())
+
+
+def render_home(request, page):
     today = queries.prague_today()
     events, forms = schedule()
     sunday = next(services(request, today, today + timedelta(days=6)))
-    return render(request, "bulletin/home.html", {
+    return TemplateResponse(request, "bulletin/home.html", {
         "sunday": sunday, "events": events[:4], "forms": forms, "notice": notices().first(),
+        "cards": highlights.cards(page, events, forms),
+        "edit_home": page if page and request.user.is_authenticated and page.permissions_for_user(request.user).can_edit() else None,
         "today": today,
     })
 
@@ -117,7 +152,7 @@ def updates(request):
 
 @require_safe
 def latest(request):
-    return JsonResponse({"id": Announcement.objects.values_list("pk", flat=True).first() or 0})
+    return JsonResponse({"id": notices().values_list("pk", flat=True).first() or 0})
 
 
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -133,16 +168,18 @@ def details(request):
         if request.POST.get("scope") != ("owner" if owner else "preview"):
             return HttpResponse("Your session changed. Reload My details and try again.", status=400)
         news, events = request.POST.get("news") == "on", request.POST.get("events") == "on"
-        if not (news or events):
+        newsletters = request.POST.get("newsletters") == "on"
+        if not (news or events or newsletters):
             if preference:
                 preference.delete()
             if not owner:
                 request.session.pop("demo_preference", None)
         elif owner:
-            EmailPreference.objects.update_or_create(owner=owner, defaults={"news": news, "events": events})
+            EmailPreference.objects.update_or_create(owner=owner, defaults={"news": news, "events": events, "newsletters": newsletters})
         else:
             preference = preference or EmailPreference()
             preference.news, preference.events = news, events
+            preference.newsletters = newsletters
             preference.save()
             request.session["demo_preference"] = preference.pk
         request.session["email_saved"] = True

@@ -1,7 +1,47 @@
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
+from django.urls import path, reverse
+from wagtail import hooks
+from wagtail.admin.menu import MenuItem
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet, SnippetViewSetGroup
 
-from .models import ContactMessage, Group, PrayerRequest
+from .models import ContactMessage, Group, HomePage, PrayerRequest
+from . import reading
+
+
+def editable_home(request):
+    page = HomePage.objects.only("id", "path", "owner_id", "depth", "content_type_id").first()
+    if page and page.permissions_for_user(request.user).can_edit():
+        return page
+
+
+class HighlightMenu(MenuItem):
+    def is_shown(self, request):
+        return bool(editable_home(request))
+
+
+def app_highlights(request):
+    page = editable_home(request)
+    if not page:
+        raise PermissionDenied
+    return redirect(reverse("wagtailadmin_pages:edit", args=[page.pk]) + "#tab-app_highlights")
+
+
+@hooks.register("register_admin_menu_item")
+def highlights_menu():
+    return HighlightMenu("App highlights", reverse("app_highlights"), icon_name="image", order=216)
+
+
+@hooks.register("register_admin_urls")
+def reading_urls():
+    return [path("reading/", reading.desk, name="reading_desk"),
+            path("app-highlights/", app_highlights, name="app_highlights")]
+
+
+@hooks.register("register_admin_menu_item")
+def reading_menu():
+    return reading.ReadingMenu("Articles & newsletters", reverse("reading_desk"), icon_name="doc-full", order=215)
 
 
 class GroupViewSet(SnippetViewSet):

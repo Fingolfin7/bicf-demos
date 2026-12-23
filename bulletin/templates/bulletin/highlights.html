@@ -1,0 +1,22 @@
+{% load crossroads_tags %}
+{% if cards %}
+<section aria-label="Highlights" class="highlights">
+  <div class="line"><h2>Highlights</h2>
+    <div class="controls" hidden>
+      <button aria-label="Previous highlight" data-step="-1">‹</button>
+      <span aria-live="polite"></span>
+      <button aria-label="Next highlight" data-step="1">›</button>
+    </div>
+  </div>
+  <div class="slides" tabindex="0">
+    {% for card in cards %}
+    <a class="slide{% if card.event %} event{% endif %}" {% if card.href %}href="{{ card.href }}"{% endif %}>
+      {% if card.image %}{% picture card.image sizes="600px" alt=card.alt|default:"" loading="lazy" %}{% endif %}
+      <span><small>{{ card.label }}{% if card.date %} · {{ card.date|date:"j M Y" }}{% endif %}</small>
+        <b>{{ card.title }}</b>{% if card.action %}{{ card.action }} →{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if edit_home %}<p><a href="{% url 'app_highlights' %}">Edit app highlights</a></p>{% endif %}

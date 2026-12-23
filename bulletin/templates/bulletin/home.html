@@ -9,6 +9,7 @@
   {% if sunday.summary %}<p>{{ sunday.summary }}</p>{% endif %}
   <a href="{{ sunday.map_url }}" rel="noopener" target="_blank"><svg class="icon"><use href="#pin"/></svg>{{ sunday.time }} · {{ sunday.place }} ↗</a>
 </section>
+{% include "bulletin/highlights.html" %}
 {% if notice %}<div class="line"><h2>Latest update</h2><a href="/app/updates/">View all →</a></div>
 {% include "bulletin/notice.html" %}
 {% endif %}
@@ -18,4 +19,5 @@
 {% include "bulletin/forms.html" %}
 <a class="prompt" href="/app/groups/"><svg class="icon"><use href="#groups"/></svg><span><b>Find a group</b>Regular meetups and signups</span><svg class="icon"><use href="#next"/></svg></a>
 <a class="prompt" href="/app/updates/#notifications"><svg class="icon"><use href="#bell"/></svg><span><b>Phone notifications</b>Manage alerts for church news</span><svg class="icon"><use href="#next"/></svg></a>
+{% include "social.html" with s=crossroads.settings %}
 {% endblock %}

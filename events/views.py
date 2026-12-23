@@ -102,7 +102,8 @@ def signup(request, slug):
     return render(
         request,
         "events/signup.html",
-        {"event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
+        {"signup_base": "bulletin/base.html" if request.GET.get("app") == "1" else "base.html",
+         "event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
          "google_calendar_url": _calendar_url(event), "notice": notice,
          "review_key": privacy.review_key(notice, questions) if not event.sensitive else "",
          "notice_token": privacy.make_token(event, notice), "notice_token_field": privacy.TOKEN_FIELD,
@@ -127,6 +128,7 @@ def thanks(request, slug):
         if reg.notice_version == notice.version:
             reviewed = privacy.review_key(notice, questions)
     return _private(render(request, "events/thanks.html", {
+        "signup_base": "bulletin/base.html" if request.GET.get("app") == "1" else "base.html",
         "reviewed": reviewed,
         "cancel_token": tokens.make(reg, tokens.CANCEL) if owns and reg.is_active else None,
         "offer_token": tokens.make(reg, tokens.OFFER) if owns and reg.status == R.OFFERED else None,
