@@ -10,6 +10,8 @@ from requests import Response
 
 from church.models import Group
 from church.tests.utils import make_site_tree
+from events.models import FormField
+from events.tests.test_custom_forms import base_data
 from events.tests.helpers import make_event
 
 from . import push
@@ -71,6 +73,37 @@ class AppTests(TestCase):
         self.client.logout()
         self.assertContains(self.client.get("/app/updates/"), notice.message)
         self.assertEqual(self.client.get("/app/latest/").json(), {"id": notice.pk})
+
+    def test_remembered_notice_matches_wording_and_questions_but_cannot_grant_consent(self):
+        first, slot = make_event("first")
+        second, _ = make_event("second")
+        for event in (first, second):
+            FormField.objects.create(event=event, kind="text", label="Street address")
+        def key(event):
+            return self.client.get(event.get_absolute_url()).context["review_key"]
+
+        original = key(first)
+        self.assertTrue(original)
+        self.assertEqual(original, key(second))
+        post = base_data(str(slot.key), first, consent="")
+        post["review_key"] = original
+        response = self.client.post(first.get_absolute_url(), post)
+        self.assertIn("consent", response.context["form"].errors)
+        self.assertNotContains(response, "data-autofill", status_code=400)
+        post["consent"] = "on"
+        receipt = self.client.post(first.get_absolute_url(), post)
+        self.assertEqual(receipt.status_code, 302)
+        self.assertContains(self.client.get(receipt.url), f'data-reviewed="{original}"')
+        self.assertNotContains(Client().get(receipt.url), "data-reviewed")
+        second.questions.update(label="Full address")
+        self.assertNotEqual(original, key(second))
+        second.questions.update(label="Street address")
+        second.privacy_purpose = "to send the welcome pack"
+        second.save()
+        self.assertNotEqual(original, key(second))
+        second.sensitive = True
+        second.save()
+        self.assertEqual(key(second), "")
 
 
 @override_settings(STAGING=True, HOST="bicf-staging.onrender.com")

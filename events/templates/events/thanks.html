@@ -3,7 +3,7 @@
 {% block title %}{% if registration.status == "waitlisted" %}On the waitlist{% else %}Registered{% endif %}: {{ event.title }}{% endblock %}
 
 {% block content %}
-<section class="signup signup--result">
+<section class="signup signup--result" {% if reviewed %}data-reviewed="{{ reviewed }}"{% endif %}>
   {% if event.is_sample %}<p class="badge badge--sample">Sample event – not a real registration</p>{% endif %}
   {% if duplicate %}<p class="notice" role="status">You had already signed up with these details, so we kept your original registration.</p>{% endif %}
 
@@ -39,7 +39,7 @@
       <details class="signup__agreed">
         <summary>The privacy notice you agreed to</summary>
         <ul class="signup__notice">{% for line in registration.notice_text.splitlines %}<li>{{ line }}</li>{% endfor %}</ul>
-        <p>You ticked: “{{ registration.consent_wording }}”</p>
+        <p>You agreed to “{{ registration.consent_wording }}”</p>
       </details>
     {% endif %}
   </section>

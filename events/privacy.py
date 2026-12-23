@@ -78,6 +78,13 @@ def _question_fingerprint(questions):
             for q in questions]
 
 
+def review_key(notice, questions):
+    """Device convenience only. The signed, sheet-specific submission check stays separate."""
+    data = [NOTICE_SCHEMA, notice.text, notice.consent_wording,
+            [q[1:] for q in _question_fingerprint(questions)]]
+    return hashlib.sha256(json.dumps(data).encode()).hexdigest()
+
+
 def current_notice(event, questions=None):
     """The notice a visitor sees now for this sheet and these active questions."""
     if questions is None:

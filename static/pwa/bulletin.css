@@ -68,6 +68,8 @@ ol{padding-left:22px}
 nav{position:fixed;inset:auto 0 0;background:white;box-shadow:0 -4px 20px #182a420a;border-top:1px solid var(--line);padding:8px 8px calc(9px + env(safe-area-inset-bottom));gap:0;z-index:5}
 nav a{display:grid;justify-items:center;gap:4px;color:var(--soft);font-size:clamp(11px,3vw,12px);padding:6px 0;width:20%}
 #profile label,#email label{display:block;font-weight:650;margin-bottom:16px}
+#profile details{margin-bottom:16px}
+#profile summary{padding:10px 0}
 #email p{margin-bottom:15px;font-size:15px}
 #email{scroll-margin:12px}
 #profile input:not([type=checkbox]){width:100%;margin-top:5px;border:1px solid #8a9aad;border-radius:10px;padding:11px;font:400 16px 'Archivo Variable',sans-serif;color:var(--ink)}

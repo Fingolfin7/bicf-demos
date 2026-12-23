@@ -9,7 +9,21 @@
   <label>Full name<input id="profile-name" type="text" maxlength="200" placeholder="Alex Taylor"></label>
   <label>Email<input id="profile-email" type="email" maxlength="254" pattern=".+@example\.[Tt][Ee][Ss][Tt]" placeholder="alex@example.test" title="Use a fictional @example.test address"></label>
   <label>Phone (optional)<input id="profile-phone" type="tel" maxlength="50"></label>
+  <details>
+    <summary>Address &amp; other details</summary>
+    <p>Only filled when a form asks for a matching field.</p>
+    <label>Street and house number<input id="profile-street" maxlength="150"></label>
+    <label>Apartment or unit<input id="profile-unit" maxlength="60"></label>
+    <label>City or town<input id="profile-city" maxlength="80"></label>
+    <label>Postcode<input id="profile-postcode" maxlength="20"></label>
+    <label>Country<input id="profile-country" maxlength="80"></label>
+    <label>Preferred name<input id="profile-nickname" maxlength="80"></label>
+    <label>T-shirt size<input id="profile-shirt" maxlength="30" placeholder="M"></label>
+  </details>
   <label><input id="profile-enabled" type="checkbox" checked> Autofill new signups</label>
+  <label><input id="profile-remember" type="checkbox"> Remember privacy notices</label>
+  <p>After you agree, matching forms offer one “Agree and sign up” button. New or changed notices still need a separate tick. No automatic consent.</p>
+  <p id="review-count"></p>
   <div class="actions">
     <button class="button" type="submit" disabled>Save details</button>
     <button class="button clear" type="button" hidden>Clear details</button>

@@ -104,6 +104,7 @@ def signup(request, slug):
         "events/signup.html",
         {"event": event, "slots": slots, "form": form, "is_open": is_open, "error": error,
          "google_calendar_url": _calendar_url(event), "notice": notice,
+         "review_key": privacy.review_key(notice, questions) if not event.sensitive else "",
          "notice_token": privacy.make_token(event, notice), "notice_token_field": privacy.TOKEN_FIELD,
          "privacy_url": privacy.PRIVACY_URL},
         status=status,
@@ -119,7 +120,14 @@ def thanks(request, slug):
     if reg is None:
         raise Http404
     owns = str(reg.public_id) in request.session.get("own_bookings", [])
+    reviewed = ""
+    if owns and reg.consent and not event.sensitive and reg.is_active and request.GET.get("dup") != "1":
+        questions = _questions(event)
+        notice = privacy.current_notice(event, questions)
+        if reg.notice_version == notice.version:
+            reviewed = privacy.review_key(notice, questions)
     return _private(render(request, "events/thanks.html", {
+        "reviewed": reviewed,
         "cancel_token": tokens.make(reg, tokens.CANCEL) if owns and reg.is_active else None,
         "offer_token": tokens.make(reg, tokens.OFFER) if owns and reg.status == R.OFFERED else None,
         "event": event, "registration": reg, "duplicate": request.GET.get("dup") == "1",

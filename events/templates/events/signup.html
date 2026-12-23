@@ -45,7 +45,7 @@
     {% if form.non_field_errors %}<div class="notice notice--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
     <p class="badge--sample">Preview only. Use fictional details and an address ending in @example.test, for example ann@example.test. No email will be sent.</p>
-    <form method="post" class="signup__form" {% if not form.is_bound %}data-autofill{% endif %} novalidate>
+    <form method="post" class="signup__form" {% if not form.is_bound %}data-autofill data-review="{{ review_key }}"{% endif %} novalidate>
       {% csrf_token %}
       {{ form.submission_key }}
 
@@ -102,6 +102,7 @@
 
       <section class="signup__privacy" aria-labelledby="privacy-notice-title">
         <h2 id="privacy-notice-title">Privacy notice (draft for testing)</h2>
+        <p data-review-status hidden></p>
         <ul id="privacy-notice" class="signup__notice">
           {% for line in notice.paragraphs %}<li>{{ line }}</li>{% endfor %}
         </ul>
