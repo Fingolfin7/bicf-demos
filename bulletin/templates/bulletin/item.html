@@ -4,7 +4,7 @@
     {% if item.sample %}<span class="sample">Sample</span>{% endif %}
     <h3>{{ item.title }}</h3>
     {% if item.service %}<p>Sunday service · {% firstof item.speaker "Speaker to be announced" %}</p>{% endif %}
-    <p>{{ item.date|date:"D" }} · {{ item.time }}{% if item.place %} · {{ item.place }}{% endif %}</p>
+    <p>{% if item.date.year != today.year %}{{ item.date|date:"Y" }} · {% endif %}{% if item.date|date:"l" not in item.time %}{{ item.date|date:"D" }} · {% endif %}{{ item.time }}{% if item.place %} · {{ item.place }}{% endif %}</p>
     {% if item.summary %}<details><summary>About</summary><p>{{ item.summary|linebreaksbr }}</p></details>{% endif %}
     <div class="actions">
       {% if item.sheet %}<a class="button" href="{{ item.sheet.get_absolute_url }}?app=1">{% if item.sheet.registration_open %}Sign up{% else %}Event details{% endif %}</a>{% endif %}

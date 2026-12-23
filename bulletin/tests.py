@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
+from django.utils.formats import date_format
 from requests import Response
 
 from church.models import Group
@@ -35,6 +36,7 @@ class AppTests(TestCase):
         self.assertContains(home, "Taylor")
         self.assertContains(home, "Carols by candlelight", count=1)
         self.assertContains(home, event.get_absolute_url())
+        self.assertContains(home, "Closes " + date_format(timezone.localtime(standalone.closes_at), "j M Y"))
         for hidden in ["Duplicate sheet", "Private event", "Canceled event", "Private template", "Old picnic"]:
             self.assertNotContains(home, hidden)
         self.assertContains(self.client.get("/app/groups/"), standalone.get_absolute_url())

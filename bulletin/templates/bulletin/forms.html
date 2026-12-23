@@ -1,4 +1,4 @@
 {% if forms %}
 <h2>Open signups</h2>
-{% for sheet in forms %}<a class="prompt" href="{{ sheet.get_absolute_url }}?app=1"><span><b>{% if sheet.is_sample %}Sample · {% endif %}{{ sheet.title }}</b>Closes {{ sheet.closes_at|date:"j M, H:i" }}</span><svg class="icon"><use href="#next"/></svg></a>{% endfor %}
+{% for sheet in forms %}<a class="prompt" href="{{ sheet.get_absolute_url }}?app=1"><span><b>{% if sheet.is_sample %}Sample · {% endif %}{{ sheet.title }}</b>Closes {{ sheet.closes_at|date:"j M Y, H:i" }}</span><svg class="icon"><use href="#next"/></svg></a>{% endfor %}
 {% endif %}
