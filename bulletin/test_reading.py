@@ -71,6 +71,8 @@ class ReadingTests(TestCase):
         self.assertEqual(self.client.get(issue.url).status_code, 200)
 
     def test_social_links_and_appearance(self):
+        self.assertContains(self.client.get("/"), 'class="app-install-link" href="/install/"')
+        self.assertContains(self.client.get("/install/"), 'class="app-install-link" href="/app/"')
         for path in ("/", "/app/"):
             page = self.client.get(path)
             for url in ("youtube.com/@bICFBRNO", "instagram.com/bicf_brno/", "facebook.com/BrnoInternationalChristianFellowship"):

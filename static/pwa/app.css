@@ -29,3 +29,25 @@
 .installed .app-return{display:block;background:#182a42;color:white;padding:1rem;font-weight:650}
 .installed :is(.x-header,.x-footer){display:none}
 .installed .signup{margin-top:1rem}
+.app-install-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;font:700 16px var(--sans);text-decoration:none;white-space:nowrap;color:#fff;background:#182a42}
+.app-install-link svg{width:18px;height:18px}
+.app-install-link:hover{background:#005e9f}
+[data-theme=dark] .app-install-link{background:#8ed2ff;color:#10243a}
+@media(min-width:961px) and (max-width:1220px){
+  .x-header{gap:12px;padding-inline:20px}
+  .x-nav>ul>li>a,.x-nav .more summary{padding-inline:8px;font-size:16px}
+  .x-when{font-size:16px;padding-inline:10px}
+}
+@media(max-width:960px){
+  .x-header{gap:10px}
+  .app-install-link{margin-left:auto;background:#066eb5;font-size:15px;padding-inline:12px}
+  .x-header .x-menu-btn{margin-left:0;min-height:44px;padding-inline:10px}
+}
+@media(max-width:410px){
+  .x-header{gap:8px;padding-inline:13px}
+  .x-header .x-brand__logo{height:clamp(32px,10vw,40px)}
+  .app-install-link{padding-inline:9px;gap:5px;font-size:14px}
+  .x-header .x-menu-btn{padding-inline:8px;gap:6px;font-size:14px}
+}
+@media(max-width:355px){.app-install-link svg{display:none}}
+@media(display-mode:standalone){.app-install-link{display:none}.x-header .x-menu-btn{margin-left:auto}}
