@@ -114,8 +114,8 @@ nav a{display:grid;justify-items:center;gap:4px;color:var(--soft);font-size:clam
 #profile summary{padding:10px 0}
 #email p{margin-bottom:15px;font-size:15px}
 #email{scroll-margin:12px}
-#profile input:not([type=checkbox]){width:100%;margin-top:5px;border:1px solid #8a9aad;border-radius:10px;padding:11px;font:400 16px 'Archivo Variable',sans-serif;color:var(--ink)}
-#profile input[type=checkbox],#email input{width:20px;height:20px;vertical-align:middle;accent-color:var(--blue)}
+#profile input:not([type=checkbox]),#email input[type=email]{width:100%;margin-top:5px;border:1px solid #8a9aad;border-radius:10px;padding:11px;font:400 16px 'Archivo Variable',sans-serif;color:var(--ink)}
+#profile input[type=checkbox],#email input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:var(--blue)}
 #profile .actions{margin-top:16px}
 #profile .button{margin:0}
 #profile .clear{color:#953332;background:#fff3f1}

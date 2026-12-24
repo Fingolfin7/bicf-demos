@@ -2,8 +2,6 @@
 
 Short videos, one per job, with voice and captions. The steps are written below too. Each video takes about a minute.
 
-**Videos 01, 06, 07, 09 and 10 show the old screens.** Events and alerts are now much simpler, so follow the written steps below for those until the videos are recorded again.
-
 Everything was recorded on a private copy of the site with made-up people. For what needs fixing, see [FINDINGS.md](FINDINGS.md).
 
 | I want to… | Video | Who can do it today |
@@ -13,20 +11,19 @@ Everything was recorded on a private copy of the site with made-up people. For w
 | Upload photos | [03](videos/03-upload-photos.mp4) | Editors |
 | Write an article (blog post) | [04](videos/04-write-an-article.mp4) | Editors |
 | Send the Friday newsletter | [05](videos/05-friday-newsletter.mp4) | Editors |
-| Create a signup sheet | [06](videos/06-signup-sheet.mp4) | Editors |
-| Put an event on the calendar | [07](videos/07-event-on-the-calendar.mp4) | Editors |
+| Create an event | [06](videos/06-create-an-event.mp4) | Editors |
+| Make a rota or a form | [07](videos/07-rota-or-form.mp4) | Editors |
 | See who signed up | [08](videos/08-who-signed-up.mp4) | Event organizers |
-| Send a phone notification | [09](videos/09-phone-notification.mp4) | Editors |
-| Repeat, move or cancel an event | [10](videos/10-repeat-move-cancel.mp4) | Editors |
+| Send or schedule an alert | [09](videos/09-send-an-alert.mp4) | Editors |
+| Move or cancel an event | [10](videos/10-move-or-cancel.mp4) | Editors |
 | Use the app and sign up | [11](videos/11-using-the-app.mp4) | Everyone |
 
-## Five things to know first
+## Four things to know first
 
-1. **Save draft does not publish.** Click the small arrow beside it, then **Publish**. Don't choose "Submit to Moderators approval", because it locks your page.
-2. **Pick dates from the pop-up calendar.** On event pages, articles and newsletters, typing a date like 10.2.2027 can save today's date instead.
-3. **Use Events for events.** One form makes the page and the signup. Changing the date or canceling there updates both, and emails everyone who signed up.
-4. **An alert sent "Right now" can't be unsent.** A scheduled one can be changed, paused or deleted until it goes out.
-5. **Photos must be JPEG, PNG or WebP, and under 5 MB.**
+1. **Publish makes it public. Save draft doesn't.** The two buttons sit side by side.
+2. **Use Events for events.** One form makes the page and the signup. Changing the date or canceling there updates both, and emails everyone who signed up.
+3. **An alert sent "Right now" can't be unsent.** A scheduled one can be changed, paused or deleted until it goes out.
+4. **Photos straight from your phone are fine.** They can be up to 25 MB, and the site makes them smaller for you.
 
 ## The steps
 
@@ -34,24 +31,24 @@ Everything was recorded on a private copy of the site with made-up people. For w
 1. Pages › Home › plus sign.
 2. Add a title, summary and main photo.
 3. In the body, click the plus sign, choose **Text**, and write.
-4. Small arrow › **Publish**.
+4. Click **Publish**.
 5. To put it in the menu: Settings › Menus › plus sign › search for the page › Save.
 
 ### Upload photos
-1. Images › **Add an image**. You can choose several.
-2. Give each one a title that says what it shows, then click **Update**.
+1. On the start screen, click **Upload photos**. You can choose several.
+2. Give each one a title and a short description of what it shows, then click **Update**.
 
 ### Write an article
-1. Articles & newsletters › **New article**.
+1. On the start screen, click **New article**.
 2. Add a title, author and excerpt, then a **Text** block.
-3. Small arrow › **Publish**. It appears under Going deeper and in the app under Read.
+3. Click **Publish**. It appears under Going deeper and in the app under Read.
 
 ### Send the Friday newsletter
-1. Articles & newsletters › **New Friday newsletter**.
+1. On the start screen, click **Friday newsletter**.
 2. Add a title, author, short introduction and a **Text** block.
 3. If you like, add a **Sign-up sheet** block.
-4. Small arrow › **Publish**. Nobody has been told yet.
-5. Alerts › **New alert**. Write a title and message, choose the newsletter under Link to, tick email if you like, and send.
+4. Click **Publish**. Nobody has been told yet.
+5. Click **Send an alert** beside the newsletter. The title, message and link are filled in. Tick email if you like, and send.
 
 ### Create an event
 1. Sign in and click **New event**.
@@ -61,6 +58,14 @@ Everything was recorded on a private copy of the site with made-up people. For w
 5. **Publish**. It is now on the website and in the app.
 
 For extra questions on the signup, open the event and click **Signup questions and options**.
+
+### Make a rota or a form
+1. Signup sheets › **New signup sheet**.
+2. Say what it is for, and tick **This is a form or rota, not an event**.
+3. Choose how long people can fill it in.
+4. Add a line for each choice, such as one for each Sunday, with the number of people you need.
+5. Finish the sentence that says why you need the answers, then **Publish**.
+6. Open **Public page** and copy its address to share it, or add it to any page with a **Sign-up sheet** block.
 
 ### See who signed up
 1. Click **Events**. Everyone can see how many places are taken. To see names, you need to be an event organizer: then click **See who**.
@@ -89,5 +94,7 @@ After the site changes, edit the matching script in [recorder/record.py](recorde
 ```
 
 This needs Windows (for the voice), ffmpeg, and Playwright's Chromium. If Playwright can't find its browser, set `BICF_CHROMIUM` to the path of a Chromium program. Set `BICF_FRESH=1` to rebuild the sample data.
+
+Nothing real is sent while recording. [recorder/film.py](recorder/film.py) makes the screens look as they do live, but blocks all email and phone alerts.
 
 The recorder compares every step with a real screenshot. If it prints a line starting with `CHECK`, record that video again.

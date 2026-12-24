@@ -8,7 +8,7 @@ html[data-theme=dark]{
 [data-theme=dark] :is(.panel,.row,.prompt,.month,nav[aria-label=App],.signup__option,.signup__consent,.signup__questions .field--checkbox,.bicf-get,.x-card){background:var(--surface)}
 [data-theme=dark] :is(.button,.signup button){background:#086aab;color:white}
 [data-theme=dark] :is(.grid a,.x-prose a,.x-prose blockquote,.x-arrow,.x-pagehead a,.signup a,.signup__privacy a){color:#90ceff}
-[data-theme=dark] :is(.signup .field:not(.field--checkbox),#profile) :is(input:not([type=checkbox]),textarea,select){background:#0e1723;color:var(--ink);border-color:#62758d}
+[data-theme=dark] :is(.signup .field:not(.field--checkbox),#profile,#email) :is(input:not([type=checkbox]),textarea,select){background:#0e1723;color:var(--ink);border-color:#62758d}
 [data-theme=dark] .signup :is(.signup__option,.signup__consent,.field--checkbox):has(:checked){background:var(--mist)}
 [data-theme=dark] .signup .field-error{background:#562630;color:#ffd9df}
 [data-theme=dark] .hero{border:1px solid var(--line)}

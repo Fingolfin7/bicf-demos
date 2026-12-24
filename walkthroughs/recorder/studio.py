@@ -14,6 +14,7 @@ ROOT = HERE.parent.parent
 WORK = Path(os.environ.get("BICF_WALKTHROUGH_WORK", ROOT / ".test-output" / "walkthroughs"))
 PASSWORD = "walkthrough-demo-1"  # local throwaway accounts only
 W, H, BAR = 1280, 720, 96
+FILM = {"DJANGO_SETTINGS_MODULE": "film", "PYTHONPATH": str(HERE)}  # nothing real is ever sent, see film.py
 
 CURSOR = """(() => {
   if (window.top !== window) return;
@@ -66,7 +67,7 @@ class Server:
     def __init__(self, name, port, source):
         self.port, self.db = port, WORK / f"{name}.sqlite3"
         shutil.copy(source, self.db)
-        self.env = {**os.environ, "DATABASE_URL": f"sqlite:///{self.db.as_posix()}", "DEBUG": "1",
+        self.env = {**os.environ, **FILM, "DATABASE_URL": f"sqlite:///{self.db.as_posix()}", "DEBUG": "1",
                     "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8"}
 
     def __enter__(self):
@@ -164,13 +165,30 @@ class Recorder:
         await self.page.get_by_role("button", name="Sign in").click()
         await self.page.wait_for_load_state()
 
+    def skip_wait(self, began):
+        """Several videos record at once, so pages load slowly. Show at most half a second of waiting."""
+        excess = self.now() - began - .5
+        if excess > 0:
+            waiting = [data for at, data in self.frames if at > began + .5]
+            self.frames = [frame for frame in self.frames if frame[0] <= began + .5]
+            if waiting:
+                self.frames.append((began + .5, waiting[-1]))
+            self.offset -= excess
+
     async def goto(self, path):
+        began = self.now()
         await self.page.goto(self.base + path)
+        self.skip_wait(began)
         await self.page.wait_for_timeout(350)
 
     async def move(self, target, ring=False):
         await target.scroll_into_view_if_needed()
         await self.page.wait_for_timeout(120)
+        # Fixed bars at the top and bottom can cover what we point at.
+        await target.evaluate("""e => { const b = e.getBoundingClientRect(),
+          top = document.elementFromPoint(b.x + Math.min(b.width / 2, 200), b.y + Math.min(b.height / 2, 40));
+          if (top && !e.contains(top) && !top.contains(e)) e.scrollIntoView({block: 'center'}); }""")
+        await self.page.wait_for_timeout(80)
         box = await target.bounding_box()
         x, y = box["x"] + min(box["width"] / 2, 260), box["y"] + min(box["height"] / 2, 40)
         await self.page.evaluate("([x,y]) => wtMove(x,y)", [x, y])
@@ -195,8 +213,18 @@ class Recorder:
 
     async def go(self, target):
         await self.move(target, True)
+        await self.page.evaluate("window.wtOld = true")
         await target.click()
+        began = self.now()
+        for _ in range(200):  # until the next page is there
+            await self.page.wait_for_timeout(50)
+            try:
+                if not await self.page.evaluate("window.wtOld"):
+                    break
+            except Exception:
+                pass  # between two pages
         await self.page.wait_for_load_state()
+        self.skip_wait(began)
         await self.page.wait_for_timeout(450)
 
     async def write(self, target, text):

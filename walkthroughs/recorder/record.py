@@ -3,34 +3,46 @@
     .venv/Scripts/python walkthroughs/recorder/record.py            every video
     .venv/Scripts/python walkthroughs/recorder/record.py 05 07      only these
 
-Everything happens on copies of db.sqlite3 with made-up people. The hosted site is never touched.
+Everything happens on copies of db.sqlite3 with made-up people. The hosted site is never touched,
+and film.py makes sure no email or phone alert can leave this computer.
 """
 import asyncio, inspect, os, re, shutil, subprocess, sys
 from datetime import date, timedelta
 
 from playwright.async_api import async_playwright
 
-from studio import CURSOR, H, PASSWORD, ROOT, W, WORK, Recorder, Server, speak
+from studio import CURSOR, FILM, H, PASSWORD, ROOT, W, WORK, Recorder, Server, speak
 
 DAY = date.today() + timedelta(days=21)
 DAY += timedelta(days=(5 - DAY.weekday()) % 7)  # a Saturday about three weeks away
-NEXT = DAY + timedelta(days=28)
+SUNDAYS = [DAY + timedelta(days=1 + 7 * week) for week in range(3)]
 LONG = f"{DAY:%A} {DAY.day} {DAY:%B}"
 PHOTOS = WORK / "photos"
 
 SEED = f'''
+from base64 import urlsafe_b64encode
 from datetime import datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 from django.contrib.auth.models import Group, User
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from bulletin.models import Announcement, Device, EmailPreference
 from church.models import EventPage, WeekPage
 from events import services
 from events.models import Event, FormField, Slot
 stage = %d
-for name, group in (("volunteer", "Editors"), ("organizer", "Event organizers"), ("owner", None)):
+for name, groups in (("volunteer", ["Editors"]), ("organizer", ["Editors", "Event organizers"])):
     user, _ = User.objects.get_or_create(username=name + "@example.test", defaults=dict(email=name + "@example.test"))
-    user.set_password("{PASSWORD}"); user.is_active = True; user.is_staff = user.is_superuser = group is None; user.save()
-    if group: user.groups.set([Group.objects.get(name=group)])
+    user.set_password("{PASSWORD}"); user.is_active = True; user.is_staff = user.is_superuser = False; user.save()
+    user.groups.set(Group.objects.filter(name__in=groups))
+if not stage:
+    point = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    keys = dict(p256dh=urlsafe_b64encode(point).decode().rstrip("="), auth=urlsafe_b64encode(bytes(16)).decode().rstrip("="))
+    Device.objects.bulk_create(Device(endpoint=f"https://fcm.googleapis.com/fcm/send/made-up-{{i}}", keys=keys) for i in range(34))
+    EmailPreference.objects.bulk_create(EmailPreference(email=f"reader{{i}}@example.test", news=True, events=True, newsletters=True) for i in range(12))
+    old = Announcement.objects.create(title="Carols tonight at 18:00", message="Doors open at 17:30. Bring a friend.", delivery="33 accepted, 0 failed, 1 expired")
+    Announcement.objects.filter(pk=old.pk).update(published=datetime.now(ZoneInfo("Europe/Prague")) - timedelta(days=4))
 if stage:
     start = datetime({DAY.year}, {DAY.month}, {DAY.day}, 12, 30, tzinfo=ZoneInfo("Europe/Prague"))
     sheet = Event.objects.create(slug="winter-soup-lunch", title="Winter soup lunch", starts_at=start, ends_at=start + timedelta(hours=2),
@@ -55,7 +67,7 @@ def prepare():
     for source, name in (("christmas-choir", "choir-evening"), ("ya-christmas-room", "young-adults-evening"), ("hall-games-night", "games-night")):
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(ROOT / f"public/media/bicf/{source}.webp"), str(PHOTOS / f"{name}.jpg")], check=True)
     def run(stage, code):
-        env = {**os.environ, "DATABASE_URL": f"sqlite:///{(WORK / f'stage{stage}.sqlite3').as_posix()}", "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+        env = {**os.environ, **FILM, "DATABASE_URL": f"sqlite:///{(WORK / f'stage{stage}.sqlite3').as_posix()}", "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
         return subprocess.Popen([sys.executable, "manage.py", "shell", "-c", code], cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
 
     shutil.copy(ROOT / "db.sqlite3", WORK / "stage0.sqlite3")
@@ -98,18 +110,19 @@ async def add_block(r, name, nth=0):
     await r.page.wait_for_timeout(300)
 
 
-async def pick_date(r, field, day):
-    await r.click(field)
-    popup = r.page.locator(".xdsoft_datetimepicker:visible")
-    for _ in range((day.year - date.today().year) * 12 + day.month - date.today().month):
-        await r.click(popup.locator(".xdsoft_datepicker .xdsoft_next"))
-    await r.click(popup.locator(f'.xdsoft_date[data-date="{day.day}"][data-month="{day.month - 1}"][data-year="{day.year}"]').first)
-    assert await field.input_value() == str(day)
-
-
 async def publish(r):
-    await r.click(r.page.get_by_role("button", name="More actions").last)
     await r.go(r.page.locator("button[name=action-publish]"))
+
+
+def job(r, name):
+    """A card on the start screen."""
+    return r.page.locator(".desk-jobs a", has_text=name).first
+
+
+async def look(r, text):
+    """Bring something on the page into view without pointing at it."""
+    await r.page.get_by_text(text).locator("visible=true").first.evaluate("e => e.scrollIntoView({block: 'center', behavior: 'instant'})")
+    await r.page.wait_for_timeout(700)
 
 
 # ---------------------------------------------------------------- the videos
@@ -119,14 +132,14 @@ async def v01_find_your_way(r):
     await r.say("Go to the website, scroll to the very bottom, and choose Volunteer sign in.", r.goto("/"), r.show(r.page.get_by_role("link", name="Volunteer sign in")))
     await r.say("Sign in with your own email and password. Please never share an account.", r.goto("/review/"),
                 r.write(r.page.locator("[name=username]"), "volunteer@example.test"), r.write(r.page.locator("[name=password]"), PASSWORD))
-    await r.say("This is the editor. The start screen is empty, so everything begins in the menu on the left.", r.go(r.page.get_by_role("button", name="Sign in")))
-    await r.say("Pages holds the website itself. Event listings live inside the page called This week.", r.show(menu(r, "Pages")))
-    await r.say("Articles and newsletters is where you write blog posts and the Friday newsletter.", r.show(menu(r, "Articles & newsletters")))
-    await r.say("Signup sheets is where you ask people to choose a job, or book a place.", r.show(menu(r, "Signup sheets")))
-    await r.say("Weekly groups holds the regular meetings, and Images holds every photo.", r.show(menu(r, "Weekly groups")), r.show(menu(r, "Images")))
-    await r.say("Phone alerts, Sunday speakers and the lists of who signed up are on separate screens. They need extra access.")
-    await r.say("When you edit a page, the big button only saves a draft. Visitors can't see it yet.", r.goto("/admin/pages/3/edit/"), r.show(r.page.get_by_role("button", name="Save draft")))
-    await r.say("To make a change public, click the small arrow beside it, then choose Publish.", r.click(r.page.get_by_role("button", name="More actions").last), r.show(r.page.locator("button[name=action-publish]")))
+    await r.say("This is the start screen. It asks what you would like to do.", r.go(r.page.get_by_role("button", name="Sign in")))
+    await r.say("New event puts something on the website and in the app, with signups if you need them.", r.show(job(r, "New event")))
+    await r.say("Here you write the Friday newsletter, or an article.", r.show(job(r, "Friday newsletter")), r.show(job(r, "New article")))
+    await r.say("You can upload photos, see how many people have signed up, and send an alert to everyone's phone.", r.show(job(r, "Upload photos")), r.show(job(r, "See signups")), r.show(job(r, "Send an alert")))
+    await r.say("Below that is everything coming up.", r.show(r.page.locator(".desk-table").first))
+    await r.say("For anything else, use the menu on the left. Pages holds the rest of the website.", r.show(menu(r, "Pages")))
+    await r.say("When you edit a page, Publish makes your change public straight away.", r.goto("/admin/pages/3/edit/"), r.show(r.page.locator("button[name=action-publish]")))
+    await r.say("Save draft keeps your work, but visitors can't see it yet.", r.show(r.page.get_by_role("button", name="Save draft")))
 
 
 async def v02_create_a_page(r):
@@ -138,10 +151,10 @@ async def v02_create_a_page(r):
                 r.write(p.locator("#id_summary"), "We sing together before Christmas and Easter. Everyone is welcome."))
     await r.say("For the main photo, click Choose an image, then Upload. Give it a title that describes the picture.",
                 pick_photo(r, p.get_by_role("button", name="Choose an image").first, "choir-evening", "Choir singing at the Christmas service"))
-    await r.say("Photos must be under five megabytes, and saved as JPEG or PNG. Then press Upload.", finish_photo(r))
+    await r.say("Photos straight from your phone are fine. The website makes them smaller for you.", finish_photo(r))
     await r.say("The body is built from blocks. Click the plus sign, and choose Text.", add_block(r, "Text"))
     await r.say("Then just type.", r.write(p.locator(".public-DraftEditor-content").first, "Rehearsals are on Thursdays at 18:30. No audition, just come along."))
-    await r.say("Your work is saved as a draft as you go. To publish, click the small arrow, then Publish.", publish(r))
+    await r.say("When you are happy with it, click Publish. If you are not finished, choose Save draft instead.", publish(r))
     await r.say("Here is the finished page. But visitors can't find it yet, because it isn't in any menu.", r.goto("/choir/"))
     await r.say("Open Settings, then Menus. Under Join in, add a block and choose your new page.", r.goto("/admin/settings/church/menusettings/"), r.show(p.locator("button.c-sf-add-button").first))
     await r.say("Search for the page, pick it, then save. Now it appears in the menu.", r.click(p.locator("button.c-sf-add-button").first), r.click(p.get_by_role("button", name="Choose a page").first),
@@ -153,141 +166,156 @@ async def v02_create_a_page(r):
 async def v03_upload_photos(r):
     p = r.page
     await r.card("Upload photos", "Add photos once, use them anywhere", "How to upload photos.")
-    await r.say("Open Images. Every photo on the website is kept here.", r.goto("/admin/images/"))
-    await r.say("Click Add an image. You can choose several photos at once.", r.go(p.get_by_role("link", name="Add an image").first))
+    await r.say("On the start screen, click Upload photos.", r.goto("/admin/"), r.show(job(r, "Upload photos")))
     files = [PHOTOS / "young-adults-evening.jpg", PHOTOS / "games-night.jpg"]
-    await r.say("They must be JPEG, PNG or WebP, and under five megabytes each. Many phone photos are bigger, so make them smaller first.", r.show(p.locator("form").filter(has=p.locator("input[type=file]")).first))
-    await r.say("Each photo uploads by itself.", p.locator("input[type=file]").first.set_input_files(files), p.locator("#upload-list form").nth(1).wait_for())
-    title = p.locator("#upload-list form").first.locator("[name$=title]")
-    await r.say("Replace the file name with a title that says what the photo shows, so others can find it. Then click Update.", r.put(title, "Young adults Christmas evening"), r.click(p.locator("#upload-list form").first.get_by_role("button", name="Update")))
-    await r.say("Now search for it here, or choose it from any page, article or newsletter.", r.goto("/admin/images/?q=young+adults+christmas"))
+    await r.say("Choose your photos, or drag them here. You can add several at once.", r.go(job(r, "Upload photos")), r.show(p.locator("form").filter(has=p.locator("input[type=file]")).first))
+    await r.say("Photos straight from an iPhone or Android phone work. They are made smaller, and hidden details like the location are removed.", p.locator("input[type=file]").first.set_input_files(files), p.locator("#upload-list form").nth(1).wait_for())
+    first = p.locator("#upload-list form").first
+    await r.say("Give each photo a title, so others can find it, and a short description for people who can't see it. Then click Update.", r.put(first.locator("[name$=title]"), "Young adults Christmas evening"), r.put(first.locator("[name$=description]"), "Young adults sharing a meal around a Christmas tree"), r.click(first.get_by_role("button", name="Update")))
+    await r.say("Every photo is kept under Images. Search for it there, or choose it from any page, event or newsletter.", r.goto("/admin/images/?q=young+adults+christmas"), r.show(menu(r, "Images")))
     await r.say("Only upload photos of people who are happy to be on a public website. Ask parents before you use pictures of children.")
 
 
 async def v04_write_an_article(r):
     p = r.page
     await r.card("Write an article", "A blog post for the website and the app", "How to write a blog post.")
-    await r.say("Open Articles and newsletters, then click New article.", r.goto("/admin/reading/"), r.go(p.get_by_role("link", name="New article")))
-    await r.say("Add a title and the author's name. The date is already filled in.", r.write(p.locator("#id_title"), "Finding a table to sit at"), r.write(p.locator("#id_author"), "Sample Author"))
+    await r.say("On the start screen, click New article.", r.goto("/admin/"), r.show(job(r, "New article")))
+    await r.say("Add a title and the author's name. The date is already filled in.", r.go(job(r, "New article")), r.write(p.locator("#id_title"), "Finding a table to sit at"), r.write(p.locator("#id_author"), "Sample Author"))
     await r.say("The excerpt is the short introduction people see in the list.", r.write(p.locator("#id_excerpt"), "What a pot of soup taught me about making room for others."))
     await r.say("Now add the article itself. Click the plus sign, choose Text, and write.", add_block(r, "Text"),
                 r.write(p.locator(".public-DraftEditor-content").last, "I came to Brno with one suitcase and no plans for Saturday."))
     await r.say("Select some words to make them bold, or to turn them into a link.", p.keyboard.press("Shift+Home"))
-    await r.say("Check how it looks on a phone, with the preview button at the top.", r.click(p.get_by_role("button", name="Toggle preview").first), p.wait_for_timeout(1500))
-    await r.say("When you are happy, click the small arrow, then Publish.", r.click(p.get_by_role("button", name="Toggle preview").first), publish(r))
-    await r.say("It's now on the website, under Going deeper.", r.goto("/thoughts/"))
+    await r.say("Check how it looks on a phone, with the preview button at the top.", r.click(p.get_by_role("button", name="Toggle preview").first), p.wait_for_timeout(2500))
+    await r.say("When you are happy, click Publish.", r.click(p.get_by_role("button", name="Toggle preview").first), publish(r))
+    await r.say("It's now on the website, under Going deeper.", r.goto("/thoughts/"), look(r, "Finding a table to sit at"))
     await r.say("And in the app, under Read. Publishing does not send anyone a message.", r.goto("/app/read/"))
 
 
 async def v05_friday_newsletter(r):
     p = r.page
     await r.card("Send the Friday newsletter", "Publish it, then tell people", "How to publish the Friday newsletter, and let people know.")
-    await r.say("Open Articles and newsletters, and click New Friday newsletter.", r.goto("/admin/reading/"), r.go(p.get_by_role("link", name="New Friday newsletter")))
-    await r.say("Add a title, your name, and a short introduction. The introduction is also used in the message people receive.", r.write(p.locator("#id_title"), "Soup, songs and a new study"),
+    await r.say("On the start screen, click Friday newsletter.", r.goto("/admin/"), r.show(job(r, "Friday newsletter")))
+    await r.say("Add a title, the author, and a short introduction. The introduction is also used in the message people receive.", r.go(job(r, "Friday newsletter")), r.write(p.locator("#id_title"), "Soup, songs and a new study"),
                 r.write(p.locator("#id_author"), "BICF team"), r.write(p.locator("#id_excerpt"), "Join us for a winter soup lunch, and meet the new Tuesday group."))
     await r.say("Write the newsletter in a Text block.", add_block(r, "Text"), r.write(p.locator(".public-DraftEditor-content").last, "Bring a soup, or simply bring yourself. All are welcome."))
-    await r.say("To let readers sign up straight from the newsletter, add a Sign-up sheet block, and pick the sheet.", add_block(r, "Sign-up sheet", 1), r.page.locator("select[id$=signup]").last.select_option(label=f"Winter soup lunch ({DAY:%d %b %Y})"))
-    await r.say("Click the small arrow, then Publish. Now it's in the app and on record, but nobody has been told.", publish(r))
-    await r.say("Telling people is a second step, and today only an administrator can do it. They will see an Announce link beside your newsletter.",
-                p.context.clear_cookies(), r.login("owner"), r.goto("/admin/reading/"), r.show(p.get_by_role("link", name="Announce").first))
-    await r.say("Announce fills in the message for you. Read it carefully, because it can't be edited or unsent afterwards.", r.go(p.get_by_role("link", name="Announce").first))
-    await r.say("Tick the phone notification, tick email subscribers, or both. Then tick the box to confirm.", r.click(p.locator("#id_alert")), r.click(p.locator("#id_email")), r.click(p.locator("#id_confirm")))
-    await r.say("Save sends it immediately. The Delivery columns show how many phones and emails accepted it.", r.go(p.locator("[name=_save]")), p.wait_for_timeout(900), r.goto("/staff/bulletin/announcement/"))
-    await r.say("On the test site, real newsletter email only goes to the site owner. Everyone else is simulated.")
+    await r.say("To let readers sign up straight from the newsletter, add a Sign-up sheet block, and pick the sheet.", add_block(r, "Sign-up sheet", 1), r.show(p.locator("select[id$=signup]").last), p.locator("select[id$=signup]").last.select_option(label=f"Winter soup lunch ({DAY:%d %b %Y})"))
+    await r.say("Click Publish. Now it's on the website and in the app, but nobody has been told.", publish(r))
+    send = p.locator("tr", has_text="Soup, songs and a new study").get_by_role("link", name="Send an alert")
+    await r.say("Telling people is a second step. Click Send an alert, beside your newsletter.", r.show(send))
+    await r.say("The title, the message and the link are filled in for you. Read them carefully.", r.go(send), r.show(p.locator("[name=title]")), r.show(p.locator("[name=message]")))
+    await r.say("Leave Right now selected, or choose a date and time instead.", r.show(p.locator(".desk-when")))
+    await r.say("It shows on phones. Tick this box to email it as well. The numbers tell you how many people will get it.", r.show(p.locator("label", has_text="Show it on phones")), r.click(p.locator("[name=email]")))
+    await r.say("Then click Send now. An alert can't be taken back, so check it first.", r.go(p.locator(".sheet-actions button[type=submit]")))
+    await r.say("Here you can see how many phones and email addresses it reached.", p.wait_for_timeout(700), r.goto("/admin/alerts/"), r.show(p.locator("section", has_text="Sent").last.locator("tbody tr").first))
 
 
-async def v06_signup_sheet(r):
+async def v06_create_an_event(r):
     p = r.page
-    await r.card("Create a signup sheet", "For a meal, a rota or an outing", "How to create a signup sheet.")
-    await r.say("Open Signup sheets, and click New signup sheet.", r.goto("/admin/signup-sheets/"), r.go(p.get_by_role("link", name="New signup sheet")))
-    await r.say("Give it a title. The box called Slug is the web address. It fills itself in, so leave it alone.", r.write(p.locator("[name=title]"), "Winter soup lunch"), r.show(p.locator("[name=slug]")))
-    await r.say("You can skip these three tick boxes for a normal event.", r.show(p.locator("[name=standalone]").locator("..")))
-    await r.say("Under Privacy, finish the sentence: we use your answers to plan the lunch. People see this when they sign up.", r.write(p.locator("[name=privacy_purpose]"), "to plan the lunch"))
-    await r.say("Fill in the start, the end and the place. Times are always Brno time.", r.put(p.locator("[name=starts_at]"), f"{DAY}T12:30"), r.put(p.locator("[name=ends_at]"), f"{DAY}T14:30"), r.write(p.locator("[name=location]"), "Maják Center"))
-    await r.say("Add a short welcome that people will read above the form.", r.write(p.locator("[name=intro]"), "Bring something warm to share."))
-    await r.say("Slots are the choices people pick from. Each one needs a name, and the number of places.", r.write(p.locator("[name=slots-0-label]"), "Bring a soup"), r.put(p.locator("[name=slots-0-capacity]"), "3"))
+    await r.card("Create an event", "On the website and in the app, with signups", "How to create an event.")
+    await r.say("On the start screen, click New event.", r.goto("/admin/"), r.show(job(r, "New event")))
+    await r.say("Say what it is called.", r.go(job(r, "New event")), r.write(p.locator("[name=title]"), "Winter soup lunch"))
+    await r.say("Add the date, and the start and end times. Times are always Brno time.", r.put(p.locator("[name=date]"), str(DAY)), r.put(p.locator("[name=start]"), "12:30"), r.put(p.locator("[name=end]"), "14:30"))
+    await r.say("Check the place, and describe it in a sentence or two. More details and a photo are optional.", r.show(p.locator("[name=location]")), r.write(p.locator("[name=summary]"), "Warm soup, fresh bread and good company after a cold week."))
+    await r.say("If people should sign up, tick this box.", r.click(p.locator("[name=signup]")))
+    await r.say("Add a line for each thing people can choose, with the number of places.", r.put(p.locator("[name=choices-0-label]"), "Bring a soup"), r.put(p.locator("[name=choices-0-capacity]"), "6"),
+                r.click(p.locator("[data-formset=choices] [data-add-row]")), r.write(p.locator("[name=choices-1-label]"), "Just come and eat"), r.put(p.locator("[name=choices-1-capacity]"), "40"))
+    await r.say("When a line is full, the next people join a waiting list. You don't need to do anything.")
+    await r.say("Tick the reminder, and everyone with the app gets an alert at six in the evening the day before.", r.click(p.locator("[name=remind]")))
+    await r.say("Then click Publish.", r.go(p.get_by_role("button", name="Publish", exact=True)))
+    await r.say("Your event is in the list, with the number of places taken, and the time of the next alert.", r.show(p.locator("tr", has_text="Winter soup lunch").first))
+    await r.say("It's on the website's home page, with a sign up button.", r.goto("/"), look(r, "Winter soup lunch"))
+    await r.say("It's in the app's calendar too, where people can sign up on their phone.", r.goto(f"/app/calendar/?month={DAY:%Y-%m}"), look(r, "Winter soup lunch"))
+    await r.say("Need another question on the signup form? Open the event, and click Signup questions and options.", r.goto("/admin/events/"), r.go(p.get_by_role("link", name="Winter soup lunch", exact=True).first), r.show(p.get_by_role("link", name="Signup questions and options")))
+
+
+async def v07_rota_or_form(r):
+    p = r.page
+    await r.card("Make a rota or a form", "For signups that aren't an event", "How to make a rota, or a signup form.")
+    await r.say("Use this for things that don't belong in the calendar, like a welcome team rota. Open Signup sheets.", r.goto("/admin/"), r.click(menu(r, "Signup sheets")), p.wait_for_load_state())
+    await r.say("Click New signup sheet. Or save time, and choose Duplicate beside an old one.", r.go(p.get_by_role("link", name="New signup sheet")))
+    await r.say("Say what it is for.", r.write(p.locator("[name=title]"), "Sunday welcome team"))
+    await r.say("Tick this box, because it's a rota and not an event. Then choose how long people can fill it in.", r.click(p.locator("[name=standalone]")), r.put(p.locator("[name=starts_at]"), f"{SUNDAYS[-1]}T09:00"))
+    await r.say("Add the place, and a message for people to read above the form.", r.write(p.locator("[name=location]"), "Maják Center"), r.write(p.locator("[name=intro]"), "Come at 9:30 and greet people at the door."))
+    names = [f"{day:%A} {day.day} {day:%B}" for day in SUNDAYS]
     add = lambda name: p.locator(f"[data-formset={name}] [data-add-row]")
-    await r.say("Click Add a slot for each extra choice. When one is full, new people join a waiting list automatically.", r.click(add("slots")), r.write(p.locator("[name=slots-1-label]"), "Bring bread or dessert"), r.put(p.locator("[name=slots-1-capacity]"), "4"))
-    await r.say("Name, email and phone are already asked. Add a question only if you really need the answer. Never ask about health or faith.", r.click(add("questions")), r.write(p.locator("[name=questions-0-label]"), "What will you bring?"))
-    await r.say("Click Save and publish.", r.go(p.get_by_role("button", name="Save and publish")))
-    await r.say("Use the Public page link to see it as visitors do, and to copy the address to share.", r.show(p.get_by_role("link", name="Public page")), r.goto("/signup/winter-soup-lunch/"))
-    await r.say("One more thing. A sheet by itself does not appear on the website's home page. The next video shows how to add the event.")
-
-
-async def v07_event_on_the_calendar(r):
-    p = r.page
-    await r.card("Put an event on the calendar", "On the website, and in the app", "How to put an event on the calendar.")
-    await r.say("Events live inside a page called This week. Open Pages, then Home, then This week.", r.goto("/admin/pages/3/"), r.show(p.get_by_role("link", name="This week").first), r.goto("/admin/pages/16/"))
-    await r.say("Click the plus sign beside the title.", r.go(p.get_by_role("link", name="Add child page").first))
-    await r.say("Add the title.", r.write(p.locator("#id_title"), "Winter soup lunch"))
-    await r.say("Pick the date from the pop-up calendar. Don't type it. Typing it the usual way can quietly save today's date instead.", pick_date(r, p.locator("#id_date"), DAY))
-    await r.say("Type the time as hours and minutes, for example 12:30, and add the place.", p.keyboard.press("Escape"), r.write(p.locator("#id_time"), "12:30"), r.write(p.locator("#id_location"), "Maják Center"))
-    await r.say("Add one or two sentences about it.", r.write(p.locator("#id_summary"), "Warm soup, fresh bread and good company after a cold week."))
-    await r.say("Under Sign-up sheet, choose the sheet you made. This joins the two together.", r.move(p.locator("#id_signup_slug"), True), p.locator("#id_signup_slug").select_option("winter-soup-lunch"))
-    await r.say("Then click the small arrow, and Publish.", publish(r))
-    await r.say("It's now on the website's home page, with a Sign up button.", r.goto("/"), p.get_by_text("Winter soup lunch").first.scroll_into_view_if_needed(), p.wait_for_timeout(400))
-    await r.say("And in the app, on the home screen and in the calendar.", r.goto(f"/app/calendar/?month={DAY:%Y-%m}"), p.get_by_text("Winter soup lunch").first.scroll_into_view_if_needed(), p.wait_for_timeout(400))
-    await r.say("Remember, the event page and the signup sheet each have their own date. If the plan changes, you must change both.")
+    await r.say("Now add the choices. For a rota, use one line for each date, with the number of people you need.", r.write(p.locator("[name=slots-0-label]"), names[0]), r.put(p.locator("[name=slots-0-capacity]"), "2"),
+                r.click(add("slots")), r.write(p.locator("[name=slots-1-label]"), names[1]), r.put(p.locator("[name=slots-1-capacity]"), "2"))
+    await r.say("Name, email and phone are already asked. Add a question only if you really need the answer.", r.click(add("questions")), r.write(p.locator("[name=questions-0-label]"), "Which languages do you speak?"))
+    await r.say("Then finish the sentence that tells people why you ask.", r.put(p.locator("[name=privacy_purpose]"), "to plan the welcome team"))
+    await r.say("Click Publish.", r.go(p.get_by_role("button", name="Publish", exact=True)))
+    await r.say("Public page shows it as visitors see it.", r.go(p.get_by_role("link", name="Public page").first))
+    await r.say("Copy its address to share it. You can also add it to any page or newsletter, with a Sign-up sheet block.", r.scroll(260))
 
 
 async def v08_who_signed_up(r):
     p = r.page
     await r.card("See who has signed up", "For event organizers", "How to see who has signed up.")
-    await r.say("Sign in with an organizer account. You go straight to the list of events.", r.goto("/organizer/events/"))
-    await r.say("Choose an event to open it.", r.go(p.get_by_role("link", name="Winter soup lunch").first))
-    await r.say("The first table shows each choice, how many places are taken, and how many people are waiting.", r.show(p.locator("table").first))
+    await r.say("On the start screen, click See signups.", r.goto("/admin/"), r.show(job(r, "See signups")))
+    row = p.locator("tr", has_text="Winter soup lunch").first
+    await r.say("Everyone who can edit events sees how many places are taken.", r.go(job(r, "See signups")), r.show(row))
+    await r.say("Names are private. If you are an event organizer, you also see this link. Click See who.", r.go(row.get_by_role("link", name="See who")))
+    await r.say("The first table shows each choice, how many places are left, and how many people are waiting.", r.show(p.locator("table").first))
     await r.say("Below it is everyone who signed up, with their answers.", r.show(p.locator("table").nth(1)))
     await r.say("Use this list to show only confirmed people, or only the waiting list.", p.locator("[name=status]").select_option("waitlisted"), r.go(p.get_by_role("button", name="Filter")))
-    await r.say("When someone cancels, the next person waiting is offered the place. They have twenty four hours to accept.", r.show(p.locator("table").nth(1)))
-    await r.say("To print a list, download it for Excel. Keep the file private, and delete it after the event.", r.goto("/organizer/events/winter-soup-lunch/"), r.show(p.get_by_role("link", name="Excel")))
-    await r.say("Everyone with a confirmed place is sent a reminder in the last two days before the event. You don't need to set that up.")
+    await r.say("When someone cancels, the next person waiting is offered the place by email. They have twenty four hours to accept.", r.show(p.locator("table").nth(1)))
+    await r.say("To print a list, download it for Excel. Keep the file private, and delete it after the event.", p.locator("[name=status]").select_option(""), r.go(p.get_by_role("button", name="Filter")), r.show(p.get_by_role("link", name="Excel")))
+    await r.say("Everyone with a confirmed place gets a reminder email before the event. You don't need to set that up.")
 
 
-async def v09_phone_notification(r):
+async def v09_send_an_alert(r):
     p = r.page
-    await r.card("Send a phone notification", "For administrators", "How to send a phone notification.")
-    await r.say("Phone alerts are on a separate administrator screen. Go to the website address, followed by slash staff.", r.goto("/staff/"), r.show(p.get_by_role("link", name="Publish an announcement or send a phone alert")))
-    await r.say("Click Publish an announcement.", r.go(p.get_by_role("link", name="Publish an announcement or send a phone alert")))
-    await r.say("Keep the title short. It appears on people's locked screens, so never include private details.", r.write(p.locator("#id_title"), "Soup lunch this Saturday"), r.write(p.locator("#id_message"), "There is still room at the table. Bring a soup, or just come hungry."))
-    await r.say("Choose the event, so that tapping through leads to the signup sheet.", r.move(p.locator("#id_event"), True), p.locator("#id_event").select_option(label="Winter soup lunch"))
-    await r.say("Tick the phone notification. The number shows how many phones will receive it.", r.click(p.locator("#id_alert")))
-    await r.say("Tick the last box to confirm, then Save. It goes out straight away.", r.click(p.locator("#id_confirm")), r.go(p.locator("[name=_save]")))
-    await r.say("There is no undo, and no way to choose a later time. To send something on Friday morning, you have to press Save on Friday morning.", r.goto("/staff/bulletin/announcement/"))
-    await r.say("The message also stays in the app, under Updates.", r.goto("/app/updates/"), p.get_by_text("Soup lunch this Saturday").first.scroll_into_view_if_needed(), p.wait_for_timeout(400))
-    await r.say("Reminders to people who signed up are separate. They are sent by email, automatically.")
+    submit = p.locator(".sheet-actions button[type=submit]")
+    await r.card("Send or schedule an alert", "To everyone's phone, now or later", "How to send an alert to everyone's phone.")
+    await r.say("On the start screen, click Send an alert.", r.goto("/admin/"), r.show(job(r, "Send an alert")))
+    await r.say("Keep the title short. It appears on locked screens, so never include anything private.", r.go(job(r, "Send an alert")), r.write(p.locator("[name=title]"), "Soup lunch on Saturday"))
+    await r.say("Choose the event under Link to. You can leave the message empty, and we write the day, time and place for you.", r.show(p.locator("[name=message]")), r.move(p.locator("[name=link]"), True), p.locator("[name=link]").select_option(label=f"Winter soup lunch ({DAY:%a} {DAY.day} {DAY:%b})"))
+    await r.say("Now choose when. Right now sends it immediately, and it can't be taken back.", r.show(p.locator(".desk-when label", has_text="Right now")))
+    await r.say("Or tie it to the event. For example, two days before, at ten in the morning. If the event moves, the alert moves too.", r.click(p.locator("[name=when][value=before]")), p.locator("[name=days_before]").select_option("2"), r.put(p.locator("[name=before_time]"), "10:00"))
+    await r.say("This number is how many phones have alerts turned on. You can email it as well.", r.show(p.locator("label", has_text="Show it on phones")), r.show(p.locator("label", has_text="Also email it")))
+    await r.say("Click Schedule.", r.go(submit))
+    await r.say("Everything that is coming up is listed here. You can edit it, pause it, or delete it until it goes out.", r.show(p.locator("tr", has_text="Soup lunch on Saturday").first))
+    await r.say("For something regular, choose a date and time, and then Repeat. This one goes out every Friday at six.", r.goto("/admin/alerts/add/"), r.write(p.locator("[name=title]"), "See you on Sunday at 10:30"), r.write(p.locator("[name=message]"), "Coffee is ready from ten. Bring a friend."),
+                r.click(p.locator("[name=when][value=at]")), r.put(p.locator("[name=date]"), str(DAY - timedelta(days=8))), r.put(p.locator("[name=time]"), "18:00"), r.move(p.locator("[name=repeat]"), True), p.locator("[name=repeat]").select_option("week"))
+    await r.say("Click Schedule again.", r.go(submit))
+    await r.say("Further down are the alerts already sent, and how many phones accepted each one.", r.show(p.locator("section", has_text="Carols tonight").locator("tbody tr").first))
+    await r.say("Every alert that was sent also stays in the app, under Updates.", r.goto("/app/updates/"), look(r, "Carols tonight"))
 
 
-async def v10_repeat_move_cancel(r):
+async def v10_move_or_cancel(r):
     p = r.page
-    await r.card("Repeat, move or cancel", "Next month's sheet, and a change of plan", "How to repeat, move, or cancel an event.")
-    await r.say("Events can't repeat by themselves yet. For next month, open Signup sheets and click Duplicate.", r.goto("/admin/signup-sheets/"), r.go(p.locator("tr", has_text="Winter soup lunch").get_by_role("link", name="Duplicate")))
-    await r.say("Change the title, the web address and the date. The choices and questions are copied, but the people are not.", r.put(p.locator("[name=title]"), "February soup lunch"), r.put(p.locator("[name=slug]"), "february-soup-lunch"), r.put(p.locator("[name=starts_at]"), f"{NEXT}T12:30"))
-    await r.say("Create the copy, check it, then Save and publish.", r.go(p.get_by_role("button", name="Create copy")), r.show(p.get_by_role("button", name="Save and publish")))
-    await r.say("To move an event, open its signup sheet and change the date.", r.goto("/admin/signup-sheets/"), r.go(p.get_by_role("link", name="Winter soup lunch", exact=True).first), r.put(p.locator("[name=starts_at]"), f"{DAY}T13:00"))
-    await r.say("When you save, everyone who signed up is emailed about the change, straight away.", r.go(p.get_by_role("button", name="Save changes")), r.show(p.locator(".messages").first))
-    await r.say("Important. The event page still shows the old time. Open it under This week, change it there too, and publish.", r.goto("/admin/pages/16/"), r.go(p.get_by_role("link", name="Winter soup lunch").first), r.put(p.locator("#id_time"), "13:00"), publish(r))
-    await r.say("To cancel, open the sheet, set Status to Canceled, and save. Everyone who signed up is told.", r.goto("/admin/signup-sheets/"), r.go(p.get_by_role("link", name="Winter soup lunch", exact=True).first), r.move(p.locator("[name=status]"), True), p.locator("[name=status]").select_option("canceled"), r.go(p.get_by_role("button", name="Save changes")))
-    await r.say("Then unpublish the event page as well. If you forget, the website still says the event is on.", r.goto("/admin/pages/16/"), r.go(p.get_by_role("link", name="Winter soup lunch").first), r.click(p.get_by_role("button", name="More actions").last), r.show(p.get_by_role("link", name="Unpublish").or_(p.get_by_role("button", name="Unpublish")).last))
+    event = lambda: p.get_by_role("link", name="Winter soup lunch", exact=True).first
+    await r.card("Move or cancel an event", "Change it once, and everyone is told", "How to move, or cancel, an event.")
+    await r.say("Open Events, and click the event.", r.goto("/admin/events/"), r.go(event()))
+    await r.say("To move it, change the date or the time.", r.put(p.locator("[name=start]"), "13:00"), r.put(p.locator("[name=end]"), "15:00"))
+    await r.say("Then click Save changes.", r.go(p.get_by_role("button", name="Save changes")))
+    await r.say("The website, the app and the signup form all change together. Everyone who signed up is emailed the new time.", r.show(p.locator(".messages").first))
+    await r.say("To cancel, open the event again, and click Cancel this event.", r.go(event()), r.go(p.get_by_role("link", name="Cancel this event")))
+    await r.say("This page tells you what will happen, and how many people will be emailed.", r.show(p.locator("strong", has_text="emailed").first))
+    await r.say("Click Yes, cancel the event.", r.go(p.get_by_role("button", name="Yes, cancel the event")))
+    await r.say("The event stays on the website, clearly marked as canceled, so nobody turns up by mistake.", r.goto("/week/winter-soup-lunch/"))
+    await r.say("Phones don't buzz by themselves. If people may already be on their way, send an alert as well.", r.goto("/admin/"), r.show(job(r, "Send an alert")))
+    await r.say("Changed your mind? Open the event, and choose Put it back on.", r.goto("/admin/events/"), r.go(event()), r.show(p.get_by_role("link", name="Put it back on")))
 
 
 async def v11_using_the_app(r):
     p = r.page
-    await r.card("Using the BICF app", "For everyone at church", "How to use the B I C F app.")
+    await r.card("Using the BICF app", "For everyone at church", "How to use the BICF app.")
     await r.say("Open the website on your phone and tap Install app. The guide shows the steps for Android and iPhone.", r.goto("/install/"))
     await r.say("The home screen shows this Sunday, and what's coming up.", r.goto("/app/"), r.scroll(520))
     await r.say("Calendar shows the whole month.", r.goto(f"/app/calendar/?month={DAY:%Y-%m}"), r.scroll(420))
     await r.say("To get alerts, open Updates and tap Turn on notifications. Then tap Allow.", r.goto("/app/updates/"), r.show(p.locator("#notifications")))
+    await r.say("Prefer email? Open My details, choose what you want, and tap the button. We send you a link to confirm.", r.goto("/app/details/"), p.locator("#email").scroll_into_view_if_needed(), r.write(p.locator("#email [name=email]"), "visitor@example.test"), r.click(p.locator("#email [name=events]")), r.show(p.locator("#email button")))
     await r.say("To sign up for something, choose what you'd like to do.", r.goto("/signup/winter-soup-lunch/?app=1"), r.click(p.locator("label", has_text="Bring bread").first))
     await r.say("Fill in your name and email.", r.write(p.locator("[name=name]"), "Sample Visitor"), r.write(p.locator("[name=email]"), "visitor@example.test"))
     await r.say("Read how your details are used, tick the box, and tap Sign up.", r.click(p.locator("[name=consent]")), r.go(p.get_by_role("button", name="Sign up")))
-    await r.say("You're in. This page is your receipt, and lets you cancel if plans change.", p.wait_for_timeout(300))
+    await r.say("You're in. A confirmation email is on its way, with a link to cancel if your plans change.", p.wait_for_timeout(300))
 
 
-VIDEOS = {"01": ("01-find-your-way", v01_find_your_way, None, 0), "02": ("02-create-a-page", v02_create_a_page, "volunteer", 0),
+VIDEOS = {"01": ("01-find-your-way", v01_find_your_way, None, 2), "02": ("02-create-a-page", v02_create_a_page, "volunteer", 0),
           "03": ("03-upload-photos", v03_upload_photos, "volunteer", 0), "04": ("04-write-an-article", v04_write_an_article, "volunteer", 0),
-          "05": ("05-friday-newsletter", v05_friday_newsletter, "volunteer", 1), "06": ("06-signup-sheet", v06_signup_sheet, "volunteer", 0),
-          "07": ("07-event-on-the-calendar", v07_event_on_the_calendar, "volunteer", 1), "08": ("08-who-signed-up", v08_who_signed_up, "organizer", 2),
-          "09": ("09-phone-notification", v09_phone_notification, "owner", 2), "10": ("10-repeat-move-cancel", v10_repeat_move_cancel, "volunteer", 2),
+          "05": ("05-friday-newsletter", v05_friday_newsletter, "volunteer", 2), "06": ("06-create-an-event", v06_create_an_event, "volunteer", 0),
+          "07": ("07-rota-or-form", v07_rota_or_form, "volunteer", 0), "08": ("08-who-signed-up", v08_who_signed_up, "organizer", 2),
+          "09": ("09-send-an-alert", v09_send_an_alert, "volunteer", 2), "10": ("10-move-or-cancel", v10_move_or_cancel, "volunteer", 2),
           "11": ("11-using-the-app", v11_using_the_app, None, 2)}
 
 
@@ -305,6 +333,7 @@ async def record(browser, device, key, voice):
                                                 else {"viewport": {"width": W, "height": H}, "locale": "en-GB", "timezone_id": "Europe/Prague"}))
         await context.add_init_script(CURSOR)
         page = await context.new_page()
+        page.on("dialog", lambda dialog: asyncio.ensure_future(dialog.accept()))
         r = Recorder(page, f"http://localhost:{server.port}", voice, phone)
         try:
             if who:
@@ -328,7 +357,7 @@ async def main(keys):
     if not (WORK / "stage2.sqlite3").exists() or os.environ.get("BICF_FRESH"):
         prepare()
     voice = speak(sorted({line for key in keys for line in lines(VIDEOS[key][1])}))
-    limit = asyncio.Semaphore(4)
+    limit = asyncio.Semaphore(3)
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(executable_path=os.getenv("BICF_CHROMIUM"))
         async def one(key):
