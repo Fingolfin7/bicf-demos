@@ -33,6 +33,7 @@ BYTES = '"staging_upload"."data"'
 @override_settings(STAGING=True)
 class PhotoTests(TestCase):
     def setUp(self):
+        cache.clear()  # Wagtail remembers photo sizes by number, and SQLite reuses numbers between tests
         caches["photos"].clear()
         self.addCleanup(caches["photos"].clear)
         self.page = make_site_tree()["about"]
