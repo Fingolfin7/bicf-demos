@@ -10,6 +10,8 @@ from church import queries
 register = template.Library()
 logger = logging.getLogger(__name__)
 
+# The sizes visitors get. The smallest is for thumbnails and small cards, sharp on any phone.
+PHOTO_SIZES = ["width-480|format-webp", "width-720|format-webp", "width-1200|format-webp"]
 FIRST_TIME_RE = re.compile(r"\d{1,2}:\d{2}")
 
 
@@ -61,18 +63,20 @@ def absolute(context, url):
 
 @register.simple_tag
 def picture(image, sizes="100vw", alt="", loading="", fetchpriority="", style=""):
-    """A responsive <img> from a Wagtail image: 720w and 1200w WebP renditions."""
+    """A responsive <img> from a Wagtail image: 480w, 720w and 1200w WebP renditions."""
     if not image:
         return ""
     try:
-        big = image.get_rendition("width-1200|format-webp")
-        small = image.get_rendition("width-720|format-webp")
+        found = image.get_renditions(*PHOTO_SIZES)
+        *smaller, big = (found[size] for size in PHOTO_SIZES)
     except Exception:  # missing source file etc. — leave the coloured box empty rather than fail the page
         logger.warning("Could not render image %s", getattr(image, "pk", None), exc_info=True)
         return ""
     html = format_html('<img src="{}" width="{}" height="{}" alt="{}"', big.url, big.width, big.height, alt or "")
-    if small.width < big.width:
-        html += format_html(' srcset="{} {}w, {} {}w" sizes="{}"', small.url, small.width, big.url, big.width, sizes)
+    steps = {photo.width: photo.url for photo in (*smaller, big)}  # a small original has fewer sizes
+    if len(steps) > 1:
+        srcset = ", ".join(f"{url} {width}w" for width, url in steps.items())
+        html += format_html(' srcset="{}" sizes="{}"', srcset, sizes)
     if loading:
         html += format_html(' loading="{}"', loading)
     if fetchpriority:

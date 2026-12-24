@@ -2,6 +2,7 @@ import calendar as dates
 import json
 from datetime import date, timedelta
 
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.http import HttpResponse, JsonResponse
@@ -156,7 +157,13 @@ def updates(request):
 
 @require_safe
 def latest(request):
-    return JsonResponse({"id": notices().values_list("pk", flat=True).first() or 0})
+    """Open app pages ask this every 45 seconds, so the answer is remembered and the database can sleep."""
+    version = cache.get("latest:version", 0)
+    found = cache.get(f"latest:{version}")
+    if found is None:
+        found = notices().values_list("pk", flat=True).first() or 0
+        cache.set(f"latest:{version}", found, 60 * 60)
+    return JsonResponse({"id": found})
 
 
 def own_preference(request):

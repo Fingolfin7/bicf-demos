@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth.decorators import user_passes_test
+from django.core.cache import caches
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -12,10 +13,13 @@ from django.db.models import CharField, Q
 from django.db.models.functions import Cast
 from django.http import Http404, HttpResponse
 from django.utils import timezone
+from django.utils.cache import get_conditional_response
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 from wagtail.images import get_image_model
 from wagtail.models import Page, ReferenceIndex, Site
+
+from church.templatetags.crossroads_tags import PHOTO_SIZES
 
 from .models import PrivacyLog, Scheduler, Upload
 
@@ -85,7 +89,7 @@ def public_photo(request, path):
         return False
     image_model = get_image_model()
     sizes = image_model.get_rendition_model().objects.filter(
-        file=path, filter_spec__in=["width-720|format-webp", "width-1200|format-webp"]
+        file=path, filter_spec__in=PHOTO_SIZES
     )
     pages = Page.objects.live().public().descendant_of(site.root_page, inclusive=True)
     return ReferenceIndex.objects.filter(
@@ -104,15 +108,39 @@ def image(request, path):
     fmt = types.get(path.rsplit(".", 1)[-1].lower())
     if not fmt or not path.startswith(("images/", "original_images/", "avatar_images/")):
         raise Http404
-    if settings.STAGING and not request.user.is_authenticated and not public_photo(request, path):
+    # Asked every time, so a photo stops being served the moment its page is unpublished.
+    public = path.startswith("images/") and public_photo(request, path)
+    if settings.STAGING and not public and not request.user.is_authenticated:
         raise Http404
-    try:
-        upload = Upload.objects.get(pk=path)
-    except Upload.DoesNotExist as exc:
-        raise Http404 from exc
-    response = HttpResponse(bytes(upload.data), content_type="image/" + fmt)
+    upload = Upload.objects.filter(pk=path)
+    created = upload.values_list("created", flat=True).first()
+    if created is None:
+        raise Http404
+    # A stored file never changes. If one is deleted and its name used again, the time differs.
+    etag = f'"{created.timestamp():.6f}"'
+    response = get_conditional_response(request, etag=etag)
+    if response is None:
+        response = HttpResponse(photo_bytes(upload, path, etag), content_type="image/" + fmt)
     response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    if public:
+        # Only the visitor's own browser keeps a copy, for a day. After that it asks whether it is still current.
+        response["Cache-Control"] = "private, max-age=86400"
+        response["ETag"] = etag
     return response
+
+
+def photo_bytes(upload, path, etag):
+    """The file itself, from the server's disk when possible. Postgres sends twice the size of a photo."""
+    key = path + etag
+    data = caches["photos"].get(key) if path.startswith("images/") else None
+    if data is None:
+        data = upload.values_list("data", flat=True).first()
+        if data is None:  # deleted a moment ago
+            raise Http404
+        data = bytes(data)
+        if path.startswith("images/"):  # web sizes; originals are large and rarely opened
+            caches["photos"].set(key, data)
+    return data
 
 
 @csrf_exempt

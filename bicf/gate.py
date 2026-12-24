@@ -1,10 +1,11 @@
 import logging
+import re
 
 from django.conf import settings
 from django.core.cache import cache
 
 from django.db import connection
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseNotFound
 
 
 class SafeFormatter(logging.Formatter):
@@ -12,9 +13,16 @@ class SafeFormatter(logging.Formatter):
         return f"{record.levelname} {record.name} {getattr(record, 'status_code', '')}"
 
 
+# Addresses only break-in scanners ask for. Answering them here keeps the sleeping database asleep.
+SCANNERS = re.compile(r"/\.(?!well-known/)|\.(php\d?|aspx?|jsp|cgi)(/|$)|^/wp-(admin|includes|json)(/|$)", re.I)
+
+
 def headers(get_response):
     def middleware(request):
-        response = get_response(request)
+        if SCANNERS.search(request.path):
+            response = HttpResponseNotFound("Not found", content_type="text/plain")
+        else:
+            response = get_response(request)
         response["X-Robots-Tag"] = "noindex, nofollow, noarchive"
         if request.path.startswith("/signup/"):
             response["Referrer-Policy"] = "origin"
@@ -22,7 +30,9 @@ def headers(get_response):
             # Never send reset URLs to other sites, whatever the global default becomes.
             # (no-referrer would make browsers send "Origin: null" and fail Django's CSRF check.)
             response["Referrer-Policy"] = "same-origin"
-        if not request.path.startswith("/static/"):
+        # Only the photo view may choose its own caching (staging.views.image).
+        photo = request.path.startswith("/uploads/images/") and response.has_header("Cache-Control")
+        if not photo and not request.path.startswith("/static/"):
             response["Cache-Control"] = "private, no-store"
         return response
     return middleware
@@ -106,9 +116,10 @@ class StagingAccess:
         if request.method == "POST" and request.resolver_match.view_name == "wagtail_serve":
             if too_many("church-form:all", 20):  # contact form
                 return HttpResponse("Please wait a minute and try again.", status=429)
-        if not settings.STAGING or request.user.is_authenticated:
+        # Public first: looking up the visitor would read the database.
+        if not settings.STAGING or is_public(request, getattr(request, "resolver_match", None)):
             return None
-        if is_public(request, getattr(request, "resolver_match", None)):
+        if request.user.is_authenticated:
             return None
         from django.contrib.auth.views import redirect_to_login
         return redirect_to_login(request.path, login_url="/review/")

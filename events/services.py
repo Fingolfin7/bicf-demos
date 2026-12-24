@@ -66,7 +66,9 @@ def _send_soon(pk):
     from .notifications import process_outbox
 
     try:
-        process_outbox(ids=[pk])
+        if process_outbox(ids=[pk])["retry"]:
+            from bulletin import ticker
+            ticker.nudge()  # it was waiting for something later
     except Exception:  # never break the user's request; the scheduler retries
         logger.exception("Immediate send failed for notification %s", pk)
 

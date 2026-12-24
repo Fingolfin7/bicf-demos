@@ -1,4 +1,5 @@
 import os
+import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -73,6 +74,15 @@ if STAGING and not os.getenv("DATABASE_URL"):
 DATABASES = {"default": dj_database_url.config(
     default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}", conn_max_age=60, conn_health_checks=True,
 )}
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    # Web-size photos read from the database once per deploy. On the server's temporary disk, not in memory.
+    "photos": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": Path(tempfile.gettempdir()) / "bicf-photos",
+        "TIMEOUT": None, "OPTIONS": {"MAX_ENTRIES": 1000},
+    },
+}
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation." + validator}
     for validator in ("UserAttributeSimilarityValidator", "MinimumLengthValidator",
@@ -90,6 +100,15 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 X_FRAME_OPTIONS = "SAMEORIGIN"
 # Preserve the origin for Django's HTTPS form checks. Cross-site links send no referrer.
 SECURE_REFERRER_POLICY = "same-origin"
+
+
+def static_headers(headers, path, url):
+    """Font files never change under the same name, so a new deploy need not send them again."""
+    if url.startswith("/static/fonts/files/"):
+        headers["Cache-Control"] = "public, max-age=2592000"
+
+
+WHITENOISE_ADD_HEADERS_FUNCTION = static_headers
 WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = STAGING
 SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]

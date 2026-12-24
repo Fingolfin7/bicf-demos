@@ -25,7 +25,7 @@ Remember privacy notices is optional. This device remembers up to 20 fingerprint
 * Email goes through Brevo to the address each person gave. `BICF_LIVE_EMAIL=0` in Render stops all of it at once. `EVENTS_EMAIL_DAILY_LIMIT` (150) covers signups and updates together, because the Brevo account allows 300 a day and is shared. Updates always leave 30 emails for signups. One address gets at most 12 signup emails a day. Reserved test addresses such as `@example.test` never receive mail.
 * The contact form stores each message under Inbox and emails the **Contact inbox** group a link, without the message. If nobody is in that group, site administrators get the link. Mark messages as answered at [Retention](https://bicf-staging.onrender.com/staff/retention/), which starts the 90-day deletion period.
 * The prayer box works the same way with the **Prayer team** group. Nobody is in it yet, so site administrators get the link and read the requests. `BICF_PRAYER_FORM=0` closes the box.
-* The free host sleeps when nobody visits, so something must wake it for alerts and reminders to be on time. While it is awake, `bulletin/ticker.py` keeps to the minute. The hourly GitHub workflow often runs late. A superuser can connect a punctual outside timer at [Alerts → Timer](https://bicf-staging.onrender.com/admin/alerts/timer/). A paid Render plan never sleeps and needs no outside timer. After upgrading, set `BICF_ALWAYS_ON=1` to hide the lateness warning.
+* The free host sleeps when nobody visits, so something must wake it for alerts and reminders to be on time. While it is awake, `bulletin/ticker.py` sends alerts, email retries and waitlist deadlines on the minute and looks for anything else once an hour. The hourly GitHub workflow often runs late. A superuser can connect a punctual outside timer at [Alerts → Timer](https://bicf-staging.onrender.com/admin/alerts/timer/). A paid Render plan never sleeps and needs no outside timer. After upgrading, set `BICF_ALWAYS_ON=1` to hide the lateness warning.
 
 ## Access and editing
 
@@ -96,6 +96,16 @@ The dedicated Neon Free project is weathered-frog-67965275. The Frankfurt Render
 Render supplies RENDER_EXTERNAL_HOSTNAME. Keep BICF_STAGING=1 and set SECRET_KEY and the dedicated TLS DATABASE_URL privately in Render. The Django email backend discards mail. The events outbox uses a local simulation without credentials. With BREVO_API_KEY and BREVO_SENDER_EMAIL set, email is real. Reserved test addresses, and everyone when BICF_LIVE_EMAIL=0, use [Brevo sandbox mode](https://developers.brevo.com/docs/using-sandbox-mode) instead. Organizer screens show Simulated for those. Retries reuse a [provider idempotency key](https://developers.brevo.com/docs/heterogenous-versions-batch-emails) and a unique local outbox record. Review ambiguous failures before any future live retry. Provider deduplication has a limited time window.
 
 The hourly GitHub workflow invokes /tasks/tick/ using a dedicated BICF_STAGING_TICK Actions secret. Only its SHA-256 digest is stored in the Scheduler table. Rotate both together. A tick expires 24-hour offers, offers released places in queue order, schedules reminders within 48 hours and processes retries. Timing depends on Actions and cold starts. Check the workflow run history. The equivalent local command is `python manage.py process_notifications`.
+
+### Hosting limits
+
+Checked in the Render and Neon docs on 2026-12-24. Look them up again before relying on them.
+
+* Neon Free allows 100 compute hours a month per project. At the smallest size (0.25 CU) that is about 400 hours awake. It also allows 5 GB of outgoing data and 1 GB of storage. When compute or data runs out, Neon suspends the database, so the site stops working until the next month. It sleeps after 5 idle minutes, and any query wakes it.
+* Render's Hobby workspace includes 5 GB of outgoing traffic and 500 build minutes a month, shared by every project in the workspace. The Starter plan has 512 MB of memory.
+* Nothing that runs by itself may query the database often. `/healthz/`, `/app/latest/` (asked every 45 seconds by open app pages) and requests from break-in scanners are answered without it. `staging/test_savings.py` checks this.
+* Browsers keep public photos for a day and then ask whether they changed. Every request still checks that the photo is on a public page. The server keeps a copy of web-size photos on its temporary disk, because reading one from Neon transfers twice its size.
+* Check usage with `neon projects get weathered-frog-67965275`. `compute_time_seconds` divided by 3600 is compute hours. Render shows bandwidth under Billing.
 
 ## Recovery and launch review
 

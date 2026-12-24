@@ -1,6 +1,8 @@
 """Keep event pages in step with their signup sheet, however the sheet was changed."""
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from wagtail.signals import page_published
 
 
 @receiver(post_save, sender="events.Event")
@@ -22,3 +24,12 @@ def update_event_pages(sender, instance, created, raw=False, **kwargs):
             if any(revision.content.get(name) != value for name, value in changes.items()):
                 revision.content.update(changes)
                 revision.save(update_fields=["content"])
+
+
+@receiver(page_published)
+@receiver(post_save, sender="events.Event")
+def check_reminders(sender, **kwargs):
+    """A moved event moves its reminders, so work out again when the next one is due."""
+    from bulletin import ticker
+
+    transaction.on_commit(ticker.nudge)
