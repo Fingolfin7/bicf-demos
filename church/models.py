@@ -10,6 +10,7 @@ from django.db import models
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.utils.cache import add_never_cache_headers
+from django.utils.functional import cached_property
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.admin.panels import FieldPanel, HelpPanel, MultiFieldPanel, ObjectList, TabbedInterface
 from wagtail.contrib.settings.models import BaseSiteSetting, register_setting
@@ -343,7 +344,7 @@ class StandardPage(CrossroadsPage):
         form_class = self.get_visitor_form_class()
         if form_class is None:
             return super().serve(request, *args, **kwargs)
-        if settings.STAGING:
+        if self.form in settings.CHURCH_CLOSED_FORMS:
             context = self.get_context(request, *args, **kwargs)
             context["preview_form"] = True
             return TemplateResponse(request, self.get_template(request, *args, **kwargs), context,
@@ -422,7 +423,7 @@ class WeekPage(CrossroadsPage):
 
     content_panels = Page.content_panels + [
         FieldPanel("lead"), FieldPanel("groups_heading"), FieldPanel("events_heading"), FieldPanel("signups_heading"),
-        HelpPanel(content="Groups are edited in Snippets › Weekly groups. Events are the pages under this one. "
+        HelpPanel(content="Groups are edited under Weekly groups. Add events with Events › New event. "
                           "Sign-up sheets come from event registration."),
     ]
     parent_page_types = ["church.HomePage"]
@@ -454,7 +455,14 @@ class EventPageForm(WagtailAdminPageForm):
                 choices.append((current, f"{current} (not found)"))
             self.fields["signup_slug"] = forms.ChoiceField(
                 choices=choices, required=False, label="Sign-up sheet",
-                help_text="Attach a sign-up sheet set up by the event organizers.")
+                help_text="Attach a sign-up sheet set up by the event organizers. The date, time and place then "
+                          "come from the sheet.")
+            sheet = self.instance.sheet if current else None
+            if sheet and not sheet.standalone:
+                for name in ("date", "time", "location"):
+                    if name in self.fields:
+                        self.fields[name].disabled = True
+                        self.fields[name].help_text = "Comes from the sign-up sheet. Change it under Events."
 
 
 class EventPage(CrossroadsPage):
@@ -468,13 +476,15 @@ class EventPage(CrossroadsPage):
     image = image_field()
     body = StreamField(ContentStreamBlock(), blank=True)
     signup_slug = models.CharField(max_length=100, blank=True, verbose_name="sign-up sheet")
+    called_off = models.BooleanField(default=False, verbose_name="canceled",
+                                     help_text="Keeps the event listed, clearly marked as canceled.")
     is_sample = models.BooleanField(default=False, verbose_name="sample event",
                                     help_text="Marks example content so visitors can tell it is not a real event.")
 
     base_form_class = EventPageForm
     content_panels = Page.content_panels + [
         MultiFieldPanel([FieldPanel("date"), FieldPanel("time"), FieldPanel("location")], heading="When and where"),
-        FieldPanel("summary"), FieldPanel("image"), FieldPanel("body"), FieldPanel("signup_slug"), FieldPanel("is_sample"),
+        FieldPanel("summary"), FieldPanel("image"), FieldPanel("body"), FieldPanel("signup_slug"), FieldPanel("called_off"), FieldPanel("is_sample"),
     ]
     search_fields = Page.search_fields + [index.SearchField("summary"), index.FilterField("date")]
     parent_page_types = ["church.WeekPage"]
@@ -483,9 +493,39 @@ class EventPage(CrossroadsPage):
     class Meta:
         verbose_name = "event"
 
+    @cached_property
+    def sheet(self):
+        return queries.sheets_for([self.signup_slug]).get(self.signup_slug)
+
+    @property
+    def canceled(self):
+        return self.called_off or bool(self.sheet and self.sheet.is_canceled)
+
+    @property
+    def signup_open(self):
+        return bool(self.sheet and not self.canceled and self.sheet.registration_open())
+
     @property
     def signup_url(self):
         return queries.signup_url(self.signup_slug)
+
+    def follow_sheet(self):
+        """The signup sheet decides the date, time and place. Returns the fields that moved."""
+        sheet = self.sheet
+        if not sheet or sheet.standalone:
+            return []
+        wanted = {"date": sheet.local_starts_at.date(), "time": sheet.time_label[:80]}
+        if sheet.location:
+            wanted["location"] = sheet.location[:160]
+        moved = [name for name, value in wanted.items() if getattr(self, name) != value]
+        for name in moved:
+            setattr(self, name, wanted[name])
+        return moved
+
+    def clean(self):
+        super().clean()
+        self.__dict__.pop("sheet", None)  # the attached sheet may just have been changed
+        self.follow_sheet()
 
 
 class ThoughtIndexPage(CrossroadsPage):

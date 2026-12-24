@@ -2,7 +2,7 @@
 {% block title %}Reset your password{% endblock %}
 {% block content %}
 <h1>Reset your password</h1>
-<p class="lede">Enter the email you use to sign in. On this test site, only the verified site owner can receive a reset link. Other volunteers can ask their administrator for help.</p>
+<p class="lede">Enter the email you use to sign in and we’ll send you a link.</p>
 <form method="post" novalidate>{% csrf_token %}
   <div class="field">
     <label for="{{ form.email.id_for_label }}">Email</label>

@@ -15,7 +15,7 @@ jobs:
         run: |
           while (( SECONDS < 155 )); do
             if status=$(curl --silent --show-error --max-time 25 --output health.txt \
-              --write-out '%{http_code}' https://bicf-staging.onrender.com/healthz/) &&
+              --write-out '%{http_code}' 'https://bicf-staging.onrender.com/healthz/?db=1') &&
               [[ "$status" == 200 ]] && grep -qx ok health.txt; then
               exit 0
             fi
@@ -23,7 +23,7 @@ jobs:
             sleep 10
           done
           exit 1
-      - name: Process waitlists, simulated mail and staging retention
+      - name: Send due alerts and email, move waitlists, run retention
         env:
           TICK_KEY: ${{ secrets.BICF_STAGING_TICK }}
         run: |

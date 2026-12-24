@@ -1,0 +1,56 @@
+{% load tz %}
+  <p>
+    Download: <a href="{% url 'events:organizer_export' event.slug 'xlsx' %}">Excel (.xlsx)</a> ·
+    <a href="{% url 'events:organizer_export' event.slug 'csv' %}">CSV</a>
+  </p>
+
+  <h2>Slots</h2>
+  <table class="organizer__table">
+    <thead><tr><th scope="col">Slot</th><th scope="col">Capacity</th><th scope="col">Confirmed</th><th scope="col">Offered</th><th scope="col">Remaining</th><th scope="col">Waitlist</th><th scope="col">Canceled/expired</th></tr></thead>
+    <tbody>
+    {% for s in slots %}
+      <tr><td>{{ s.label }}{% if not s.is_active %} <small>(hidden)</small>{% endif %}</td><td>{{ s.capacity }}</td><td>{{ s.confirmed }}</td><td>{{ s.offered }}</td><td>{{ s.remaining }}</td><td>{{ s.waitlisted }}</td><td>{{ s.canceled }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  {% if failed_notifications %}
+    <h2>Failed emails</h2>
+    <p class="notice notice--error">These people may not have received an email. Try again below, or contact them directly.</p>
+    <ul>
+      {% for n in failed_notifications %}
+        <li>{{ n.get_kind_display }} to {{ n.to_email }}{% if n.registration %} ({{ n.registration.name }}){% endif %} – {{ n.attempts }} attempt{{ n.attempts|pluralize }}</li>
+      {% endfor %}
+    </ul>
+    {% if can_retry %}<form method="post" action="{% url 'events:organizer_retry' event.slug %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="button">Try these emails again</button></form>{% endif %}
+  {% endif %}
+
+  <h2>Registrations</h2>
+  <form method="get">
+    <label for="status-filter">Show</label>
+    <select id="status-filter" name="status">
+      <option value="">All</option>
+      {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="button">Filter</button>
+  </form>
+  <div class="organizer__scroll" tabindex="0" role="region" aria-label="Registrations table">
+  <table class="organizer__table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Slot</th><th scope="col">Status</th><th scope="col">Registered (Prague)</th><th scope="col">Email</th><th scope="col">Notes</th>{% for header in question_headers %}<th scope="col" class="organizer__answer">{{ header }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% timezone "Europe/Prague" %}
+    {% for r in registrations %}
+      <tr>
+        <td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.phone }}</td><td>{{ r.slot.label }}</td>
+        <td>{{ r.get_status_display }}</td><td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{% if r.email_failed %}<strong>Failed</strong>{% else %}{{ r.email_status }}{% endif %}</td>
+        <td class="organizer__answer">{{ r.notes }}</td>
+        {% for value in r.answer_cells %}<td class="organizer__answer">{{ value }}</td>{% endfor %}
+      </tr>
+    {% empty %}
+      <tr><td colspan="{{ question_headers|length|add:8 }}">No registrations.</td></tr>
+    {% endfor %}
+    {% endtimezone %}
+    </tbody>
+  </table>
+  </div>

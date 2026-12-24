@@ -7,6 +7,9 @@
 (() => {
   const form = document.querySelector<HTMLFormElement>('[data-builder]');
   document.querySelector<HTMLElement>('[data-focus-on-load]')?.focus();
+  document.querySelectorAll<HTMLButtonElement>('[data-confirm]').forEach((button) => {
+    button.addEventListener('click', (e) => { if (!window.confirm(button.dataset.confirm)) e.preventDefault(); });
+  });
   if (!form) return;
   form.classList.add('is-enhanced');
 
@@ -16,6 +19,25 @@
     status.textContent = '';
     window.setTimeout(() => { status.textContent = message; }, 50);
   };
+
+  /* ---------- text editor ---------- */
+  // Wagtail's text editor hands over what was typed a quarter of a second later,
+  // so a quick Publish would lose the last words. Hold the form for a moment.
+  let held = false;
+  let ready = false;
+  form.addEventListener('submit', (e: SubmitEvent) => {
+    if (ready || e.defaultPrevented || !form.querySelector('.Draftail-Editor')) return;
+    e.preventDefault();
+    if (held) return;
+    held = true;
+    const button = e.submitter;
+    window.setTimeout(() => {
+      held = false;
+      ready = true;
+      form.requestSubmit(button);
+      ready = false;
+    }, 400);
+  });
 
   /* ---------- rows ---------- */
   const rowsOf = (list: Element): HTMLElement[] =>
@@ -120,6 +142,27 @@
     };
     standalone.addEventListener('change', sync);
     sync();
+  }
+
+  /* ---------- a tick box or radio button that shows the fields it needs ---------- */
+  const toggles = Array.from(form.querySelectorAll<HTMLElement>('[data-toggle]'));
+  const send = form.querySelector<HTMLButtonElement>('[data-send-label]');
+  const showNeeded = (): void => {
+    toggles.forEach((toggle) => {
+      const input = toggle.querySelector<HTMLInputElement>('input');
+      form.querySelectorAll<HTMLElement>(`[data-shown-by="${toggle.dataset.toggle}"]`)
+        .forEach((el) => { el.hidden = !input?.checked; });
+      if (send && toggle.dataset.toggle === 'when-now') {
+        send.textContent = (input?.checked ? send.dataset.sendLabel : send.dataset.planLabel) ?? '';
+      }
+    });
+    const repeat = form.querySelector<HTMLSelectElement>('select[name="repeat"]');
+    const until = form.querySelector<HTMLElement>('[data-repeat-until]');
+    if (repeat && until) until.hidden = !repeat.value;
+  };
+  if (toggles.length) {
+    form.addEventListener('change', showNeeded);
+    showNeeded();
   }
 
   /* ---------- suggest the signup address from the title (new sheets only) ---------- */

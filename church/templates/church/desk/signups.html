@@ -1,0 +1,11 @@
+{% extends "events/builder/base.html" %}
+{% load tz %}
+{% block titletag %}Signups: {{ event.title }}{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title=event.title subtitle="Signups" icon="group" %}
+  <div class="nice-padding sheet-builder desk-wide">
+    <p class="sheet-nav"><a href="{% url 'event_desk' %}">← All events</a></p>
+    <p>{% if event.standalone %}Form, closes {{ event.closes_at|date:"l j F Y, H:i" }}{% else %}{% include "events/_when.html" %}{% endif %}{% if event.location %} · {{ event.location }}{% endif %}{% if event.is_canceled %} · Canceled{% endif %}</p>
+    {% include "events/organizer/_attendees.html" %}
+  </div>
+{% endblock %}

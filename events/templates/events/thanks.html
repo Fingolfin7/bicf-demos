@@ -4,17 +4,17 @@
 
 {% block content %}
 <section class="signup signup--result" {% if reviewed %}data-reviewed="{{ reviewed }}"{% endif %}>
-  {% if event.is_sample %}<p class="badge badge--sample">Sample event – not a real registration</p>{% endif %}
+  {% if event.is_sample %}<p class="badge badge--sample">Sample event</p>{% endif %}
   {% if duplicate %}<p class="notice" role="status">You had already signed up with these details, so we kept your original registration.</p>{% endif %}
 
   {% if registration.status == "confirmed" %}
     <h1>You're registered</h1>
     <p>Your place for <strong>{{ registration.slot.label }}</strong> at <strong>{{ event.title }}</strong> is confirmed.</p>
-    <p>This preview simulates the confirmation email. No message will arrive.</p>
+    {% if live_email %}<p>We’re emailing you a confirmation with a link to cancel. If it isn’t there in a few minutes, check your spam folder.</p>{% else %}<p>Email is switched off on this copy of the site, so no message will arrive.</p>{% endif %}
   {% elif registration.status == "waitlisted" %}
     <h1>You're on the waitlist</h1>
     <p><strong>{{ registration.slot.label }}</strong> is full at the moment, so you have <strong>not</strong> got a place yet.</p>
-    <p>Offers go out in waitlist order. No email is delivered in this preview. Refresh this page to check for an offer.</p>
+    {% if live_email %}<p>If someone cancels we’ll email you, in waitlist order, and you’ll have a limited time to accept.</p>{% else %}<p>Offers go out in waitlist order. Email is switched off on this copy of the site, so refresh this page to check for an offer.</p>{% endif %}
   {% elif registration.status == "offered" %}
     <h1>A place is waiting for you</h1>
     <p>You can now accept your place for <strong>{{ registration.slot.label }}</strong>.</p>

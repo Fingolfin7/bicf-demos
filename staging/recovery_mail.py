@@ -1,6 +1,7 @@
-"""Password-recovery mail for BICF staging.
+"""Password-recovery mail.
 
-The only real recipient is the single verified owner from ``events.inbox``.
+With real email on, any volunteer account that ``recovery.eligible_user`` accepts can get a
+link at its own saved address. Otherwise only the verified owner from ``events.inbox`` can.
 Requests return immediately; a single in-process worker decides, after the
 request has finished, whether anything is sent. Nothing is stored, nothing is
 retried, and logs carry no addresses, tokens, keys or provider responses.
@@ -18,7 +19,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from events import inbox
+from events import conf, inbox
 from .recovery import eligible_user
 
 logger = logging.getLogger(__name__)
@@ -27,7 +28,7 @@ BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 TIMEOUT = (5, 10)  # connect, read (seconds)
 MAX_PENDING = 3  # one running plus a short queue; extra requests are dropped
 MAX_EXPIRY = 30 * 60
-SUBJECT = "Reset your BICF staging password"
+SUBJECT = "Reset your BICF password"
 
 _slots = threading.BoundedSemaphore(MAX_PENDING)
 _lock = threading.Lock()
@@ -85,23 +86,26 @@ def _expiry_seconds():
 
 
 def _send(email):
-    target = inbox.recipient()  # staging, pinned host/site, Brevo key, sender == verified owner
-    if not target or settings.SITE_URL != "https://" + inbox.TEST_HOST:
+    owner = inbox.recipient()  # staging, pinned host/site, Brevo key, sender == verified owner
+    site = "https://" + settings.HOST
+    if not (owner or conf.live_email()) or settings.SITE_URL != site:
         return "not configured"
     expiry = _expiry_seconds()
     if expiry is None:
         return "not configured"
-    if email.casefold() != target.casefold():
+    is_owner = bool(owner) and email.casefold() == owner.casefold()
+    if not is_owner and not conf.delivers_to(email):
         return "not eligible"
     user = eligible_user(email)
-    # Re-check the owner against fresh data; the request address is never used as a destination.
-    if user is None or not inbox.allowed(user) or (user.email or "").casefold() != target.casefold():
+    # Re-check against fresh data; the request address is never used as a destination.
+    if user is None or (user.email or "").casefold() != email.casefold() or is_owner and not inbox.allowed(user):
         return "not eligible"
+    target = owner if is_owner else user.email
 
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
     link = settings.SITE_URL + reverse("recovery_confirm", kwargs={"uidb64": uid, "token": token})
-    if not link.startswith("https://" + inbox.TEST_HOST + "/"):
+    if not link.startswith(site + "/"):
         return "not configured"
     return _post(target, _body(link, expiry // 60))
 
@@ -110,7 +114,7 @@ def _body(link, minutes):
     return (
         "Hello,\n"
         "\n"
-        "Someone asked to reset the password for your BICF staging admin account.\n"
+        "Someone asked to reset the password for your BICF volunteer account.\n"
         "\n"
         f"To choose a new password, open this link within {minutes} minutes:\n"
         "\n"

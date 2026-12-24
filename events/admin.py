@@ -73,7 +73,7 @@ class EventAdmin(admin.ModelAdmin):
         (None, {"fields": ("title", "slug", "status", "is_published", "is_sample")}),
         ("When and where", {"fields": ("starts_at", "ends_at", "all_day", "time_note", "location",
                                        "registration_closes_at"),
-                            "description": "Times are in Prague time. Changes queue simulated email notices."}),
+                            "description": "Times are in Prague time. Changes email everyone signed up."}),
         ("Text", {"fields": ("summary", "intro", "description", "image")}),
     )
 
@@ -114,7 +114,7 @@ class EventAdmin(admin.ModelAdmin):
         if was_change:
             count = services.notify_event_update(event, changed, previous)
             if count:
-                messages.info(request, f"{count} simulated change notices queued.")
+                messages.info(request, f"{count} change notices queued.")
 
 
 class ScopedAttendeeAdmin(admin.ModelAdmin):

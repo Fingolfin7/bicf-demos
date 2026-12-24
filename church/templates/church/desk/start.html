@@ -1,0 +1,15 @@
+{% load wagtailadmin_tags static %}
+<link rel="stylesheet" href="{% static 'pwa/builder.css' %}">
+<section class="desk-start" aria-labelledby="start-title">
+  {% if jobs %}
+  <h2 id="start-title">What would you like to do?</h2>
+  <ul class="desk-jobs">
+    {% for job in jobs %}<li><a href="{{ job.url }}">{% icon name=job.icon %}<span><b>{{ job.title }}</b>{{ job.text }}</span></a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if coming %}
+  <h2>Coming up</h2>
+  {% include "church/desk/_event_table.html" with rows=coming %}
+  <p><a href="{% url 'event_desk' %}">All events and signups</a></p>
+  {% endif %}
+</section>

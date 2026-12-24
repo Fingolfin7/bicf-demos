@@ -1,0 +1,9 @@
+<li class="sheet-row desk-choice{% if form.DELETE.value %} is-removed{% endif %}" data-row>
+  {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+  <div class="sheet-row__fields">
+    {% include "events/builder/_field.html" with field=form.label wrap="data-row-label" %}
+    {% include "events/builder/_field.html" with field=form.capacity %}
+    <span class="sheet-row__remove">{{ form.DELETE }}<label for="{{ form.DELETE.id_for_label }}">Remove</label></span>
+  </div>
+  {% for error in form.non_field_errors %}<p class="sheet-field__error" role="alert">{{ error }}</p>{% endfor %}
+</li>

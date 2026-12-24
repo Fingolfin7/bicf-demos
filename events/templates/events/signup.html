@@ -62,13 +62,13 @@
             </div>
           {% endfor %}
           {% for s in slots %}{% if s.note %}<p class="signup__note"><strong>{{ s.label }}:</strong> {{ s.note }}</p>{% endif %}{% endfor %}
-          <p class="hint">If an option is full you'll join its waitlist. In this preview, check your receipt for offers.</p>
+          <p class="hint">If an option is full you'll join its waitlist. We'll email you if a place opens up.</p>
         </fieldset>
       {% endif %}
 
       <section class="signup__group" aria-labelledby="contact-title">
       <div class="signup__heading"><h2 id="contact-title">Contact details</h2><a href="/app/details/?signup={{ event.slug|urlencode }}">Edit autofill</a></div>
-      {% if '@example.test' not in event.intro %}<p class="signup__demo">Demo only · Use fictional details and an <strong>@example.test</strong> email.</p>{% endif %}
+      {% if live_email %}<p class="signup__demo">We’ll send your confirmation to this email address.</p>{% else %}<p class="signup__demo">Email is switched off on this copy of the site, so no message will arrive.</p>{% endif %}
       <span data-fill-status></span>
       {% for field in form %}
         {% if field.name == "name" or field.name == "email" or field.name == "phone" %}

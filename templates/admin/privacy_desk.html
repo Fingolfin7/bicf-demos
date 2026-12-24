@@ -99,6 +99,8 @@
           {{ r.created_at|date:"j M Y" }} · {{ r.name }} · {{ r.topic }}
         {% elif section.key == "prayer_requests" %}
           {{ r.created_at|date:"j M Y" }}{% if r.name %} · {{ r.name }}{% endif %}
+        {% elif section.key == "email_updates" %}
+          {% if r.news %}Church news {% endif %}{% if r.events %}Events {% endif %}{% if r.newsletters %}Newsletters {% endif %}· since {{ r.updated|date:"j M Y" }}
         {% else %}
           Requested {{ r.created_at|date:"j M Y" }}
         {% endif %}

@@ -1,0 +1,44 @@
+{% extends "events/builder/base.html" %}
+{% block titletag %}Alerts{% endblock %}
+{% block content %}
+  {% url "alerts_add" as add_url %}
+  {% include "wagtailadmin/shared/header.html" with title="Alerts" icon="mobile-alt" action_url=add_url action_text="New alert" %}
+  <div class="nice-padding sheet-builder">
+    {% include "bulletin/desk/_wake.html" %}
+    <section class="sheet-section" aria-labelledby="planned-title">
+      <h2 id="planned-title">Scheduled</h2>
+      {% if plans %}<table class="listing sheet-table desk-table">
+        <thead><tr><th scope="col">Alert</th><th scope="col">Goes out next</th><th scope="col">Schedule</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{% for plan in plans %}<tr>
+          <th scope="row"><a href="{% url 'alerts_edit' plan.pk %}">{{ plan.title }}</a>{% if plan.target and plan.target.title != plan.title %}<br><small>About {{ plan.target.title }}</small>{% endif %}</th>
+          <td data-label="Goes out next">{% if plan.paused %}<span class="sheet-badge">Paused</span>{% elif plan.problem %}<strong>Won’t be sent</strong><br><small>because {{ plan.problem }}</small>{% else %}{{ plan.next_at|date:"D j M Y, H:i" }}{% endif %}{% if plan.note %}<br><small>{{ plan.note }}</small>{% endif %}</td>
+          <td data-label="Schedule">{{ plan.timing }}{% if not plan.phone %}<br><small>In the app only</small>{% endif %}</td>
+          <td data-label="Actions"><form method="post" action="{% url 'alerts_change' plan.pk %}" class="sheet-links">{% csrf_token %}
+            <a href="{% url 'alerts_edit' plan.pk %}">Edit<span class="w-sr-only"> {{ plan.title }}</span></a>
+            <button class="desk-link" name="action" value="{% if plan.paused %}resume{% else %}pause{% endif %}">{% if plan.paused %}Resume{% else %}Pause{% endif %}<span class="w-sr-only"> {{ plan.title }}</span></button>
+            <button class="desk-link desk-link--danger" name="action" value="delete" data-confirm="Delete “{{ plan.title }}”? It won’t be sent any more.">Delete<span class="w-sr-only"> {{ plan.title }}</span></button></form></td>
+        </tr>{% endfor %}</tbody></table>
+      {% else %}<p>Nothing is scheduled.</p>{% endif %}
+    </section>
+    {% if missed %}<section class="sheet-section" aria-labelledby="missed-title">
+      <h2 id="missed-title">Not sent</h2>
+      <table class="listing sheet-table desk-table"><thead><tr><th scope="col">Alert</th><th scope="col">What happened</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{% for plan in missed %}<tr><th scope="row">{{ plan.title }}</th><td data-label="What happened">{{ plan.note }}</td>
+          <td data-label="Actions"><form method="post" action="{% url 'alerts_change' plan.pk %}" class="sheet-links">{% csrf_token %}<a href="{% url 'alerts_edit' plan.pk %}">Choose a new time<span class="w-sr-only"> for {{ plan.title }}</span></a><button class="desk-link desk-link--danger" name="action" value="delete">Delete<span class="w-sr-only"> {{ plan.title }}</span></button></form></td></tr>{% endfor %}</tbody></table>
+    </section>{% endif %}
+    <section class="sheet-section" aria-labelledby="sent-title">
+      <h2 id="sent-title">Sent</h2>
+      {% if sent %}<table class="listing sheet-table desk-table">
+        <thead><tr><th scope="col">Alert</th><th scope="col">Sent</th><th scope="col">Phones</th><th scope="col">Actions</th></tr></thead>
+        <tbody>{% for notice in sent %}<tr>
+          <th scope="row"><b>{{ notice.title }}</b><br>{{ notice.message|linebreaksbr }}</th>
+          <td data-label="Sent">{{ notice.published|date:"D j M Y, H:i" }}</td>
+          <td data-label="Phones">{{ notice.delivery }}{% if notice.email_delivery != "Off" %}<br><small>Email: {{ notice.email_delivery }}</small>{% endif %}</td>
+          <td data-label="Actions"><form method="post" action="{% url 'alerts_withdraw' notice.pk %}">{% csrf_token %}<button class="desk-link desk-link--danger" data-confirm="Remove “{{ notice.title }}” from the app? Phones that already showed it keep it.">Remove from the app<span class="w-sr-only"> {{ notice.title }}</span></button></form></td>
+        </tr>{% endfor %}</tbody></table>
+      <p class="sheet-field__help">“Accepted” means Google or Apple took the alert for delivery to that phone.</p>
+      {% else %}<p>Nothing has been sent yet.</p>{% endif %}
+    </section>
+    {% if user.is_superuser %}<p><a href="{% url 'alerts_timer' %}">Timer settings</a></p>{% endif %}
+  </div>
+{% endblock %}

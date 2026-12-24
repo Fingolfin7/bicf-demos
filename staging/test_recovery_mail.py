@@ -143,6 +143,7 @@ class RecoveryMailTest(TestCase):
         cases = [
             {"STAGING": False},
             {"HOST": "example.org"},
+            {"EVENTS_LIVE_EMAIL": True, "SITE_URL": "https://example.org"},
             {"SITE_URL": "https://example.org"},
             {"SITE_URL": "http://" + inbox.TEST_HOST},
             {"BREVO_API_KEY": ""},
@@ -163,6 +164,23 @@ class RecoveryMailTest(TestCase):
         self.owner.refresh_from_db()
         with self.assertLogs("staging.recovery_mail", "INFO"):
             self.executor.run_all()
+        self.post.assert_not_called()
+
+    def test_volunteers_get_a_link_when_real_email_is_on(self):
+        volunteer = User.objects.create_user("vera", email="vera@church-member.cz", password=secrets.token_urlsafe(16))
+        self.eligible.return_value = volunteer
+        with self.settings(EVENTS_LIVE_EMAIL=False):
+            self.request(volunteer.email)
+        self.post.assert_not_called()
+        with self.settings(EVENTS_LIVE_EMAIL=True):
+            log = self.request("vera@church-member.cz")
+            self.assertEqual(self.sent().kwargs["json"]["to"], [{"email": volunteer.email}])
+            self.assertNotIn("vera", log)
+            self.post.reset_mock()
+            self.eligible.return_value = None  # inactive, waiting for approval, another administrator…
+            self.request("vera@church-member.cz")
+            self.eligible.return_value = self.owner  # never the account of a different address
+            self.request("vera@church-member.cz")
         self.post.assert_not_called()
 
     def test_provider_error_is_status_only_and_not_retried(self):

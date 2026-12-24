@@ -1,0 +1,22 @@
+{% extends "events/builder/base.html" %}
+{% block titletag %}Events{% endblock %}
+{% block content %}
+  {% url "event_desk_add" as add_url %}
+  {% if can_add %}{% include "wagtailadmin/shared/header.html" with title="Events" icon="calendar" action_url=add_url action_text="New event" %}
+  {% else %}{% include "wagtailadmin/shared/header.html" with title="Events" icon="calendar" %}{% endif %}
+  <div class="nice-padding sheet-builder">
+    <p class="sheet-nav">{% if past %}<a href="{% url 'event_desk' %}">← Upcoming events</a>{% else %}<a href="?past=1">Past events</a>{% endif %}</p>
+    <section class="sheet-section" aria-labelledby="events-title">
+      <h2 id="events-title">{% if past %}Past events{% else %}Upcoming events{% endif %}</h2>
+      {% if rows %}{% include "church/desk/_event_table.html" %}{% else %}<p>Nothing here{% if not past %} yet. Choose New event to add one{% endif %}.</p>{% endif %}
+      {% if not sees_names %}<p class="sheet-field__help">You can see how many people signed up. To see their names, ask a site administrator to add you to the “Event organizers” group.</p>{% endif %}
+    </section>
+    {% if forms %}
+    <section class="sheet-section" aria-labelledby="forms-title">
+      <h2 id="forms-title">Signup forms without an event</h2>
+      {% include "church/desk/_event_table.html" with rows=forms %}
+      <p class="sheet-field__help">Rotas, forms and templates are made under <a href="{% url 'signup_sheets_index' %}">Signup sheets</a>.</p>
+    </section>
+    {% endif %}
+  </div>
+{% endblock %}

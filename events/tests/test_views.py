@@ -79,13 +79,21 @@ class PublicViewTests(TestCase):
         self.client.post(self.url, data)
         response = self.client.post(self.url, data, follow=True)
         self.assertEqual(Registration.objects.count(), 1)
-        self.assertContains(response, "already signed up")
+        self.assertContains(response, "You're registered")
+
+    def test_double_tap_before_the_first_answer_shows_the_receipt(self):
+        data = form_data(self.slot)
+        self.client.post(self.url, data)
+        self.client.logout()  # the second tap left without the session cookie
+        self.assertContains(self.client.post(self.url, data, follow=True), "/signup/cancel/")
+        self.assertEqual(Registration.objects.count(), 1)
 
     def test_second_browser_cannot_get_someone_elses_receipt(self):
         data = form_data(self.slot)
         receipt = self.client.post(self.url, data, follow=True)
         self.assertContains(receipt, "/signup/cancel/")
         self.client.logout()
+        Registration.objects.update(created_at=timezone.now() - timedelta(minutes=5))
         other = self.client.post(self.url, data, follow=True)
         self.assertNotContains(other, "/signup/cancel/")
         self.assertNotContains(other, "You're registered")

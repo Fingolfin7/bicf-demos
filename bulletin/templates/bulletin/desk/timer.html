@@ -1,0 +1,25 @@
+{% extends "events/builder/base.html" %}
+{% block titletag %}Timer{% endblock %}
+{% block content %}
+  {% include "wagtailadmin/shared/header.html" with title="Timer" subtitle="Wakes the site so alerts go out on time" icon="time" %}
+  <div class="nice-padding sheet-builder">
+    <p class="sheet-nav"><a href="{% url 'alerts_index' %}">← All alerts</a></p>
+    <p>The free host puts this site to sleep after about 15 quiet minutes. GitHub is meant to wake it every hour but often skips runs. A free timer service such as <a href="https://cron-job.org/" rel="noopener noreferrer" target="_blank">cron-job.org</a> is much more punctual.</p>
+    {% if key %}
+    <div class="help-block help-warning" role="alert">
+      <p><strong>Copy this key now. It is shown only once.</strong> Anyone who has it can wake the site, but can’t read or change anything.</p>
+      <p><code class="desk-key">Bearer {{ key }}</code></p>
+    </div>
+    <ol class="desk-steps">
+      <li>Create an account at cron-job.org and choose <b>Create cronjob</b>.</li>
+      <li>URL: <code>{{ address }}</code></li>
+      <li>Schedule: <b>Custom</b>, every day and every hour, at minutes <b>55 and 58</b>. The first call wakes the site and may time out. The second one does the work.</li>
+      <li>Under <b>Advanced</b>, set the request method to <b>POST</b> and add a header named <code>Authorization</code> with the key above as its value, including the word Bearer.</li>
+      <li>Save, then come back after the next hour and check the list below.</li>
+    </ol>
+    {% else %}<form method="post">{% csrf_token %}<button class="button">Make a new timer key</button></form>{% endif %}
+    <h2>Connected timers</h2>
+    <ul>{% for timer in timers %}<li>Timer {{ forloop.counter }}: {% if timer.last_run %}last woke the site {{ timer.last_run|date:"D j M, H:i" }}{% else %}not used yet{% endif %}</li>{% empty %}<li>None yet.</li>{% endfor %}</ul>
+    <p>Alerts set for exactly on the hour, such as 18:00, work best with this schedule.</p>
+  </div>
+{% endblock %}

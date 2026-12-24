@@ -21,8 +21,7 @@ class PublishForm(forms.ModelForm):
                                help_text="The title and message may appear on locked screens.")
     email = forms.BooleanField(required=False, label="Also email subscribers",
                                help_text="Linked events and newsletters use their respective preferences. Other posts use church news. "
-                                         "Only the opted-in verified owner receives real staging email. "
-                                         "Other subscribers get a sandbox preview.")
+                                         "Only people who confirmed their address get it.")
     confirm = forms.BooleanField(label="Publish this public announcement to everyone in the app")
 
     class Meta:

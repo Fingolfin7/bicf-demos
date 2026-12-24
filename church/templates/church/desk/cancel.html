@@ -1,0 +1,15 @@
+{% extends "events/builder/base.html" %}
+{% block titletag %}{% if restoring %}Put {{ page.title }} back on{% else %}Cancel {{ page.title }}{% endif %}{% endblock %}
+{% block content %}
+  {% if restoring %}{% include "wagtailadmin/shared/header.html" with title="Put this event back on?" subtitle=page.title icon="calendar" %}
+  {% else %}{% include "wagtailadmin/shared/header.html" with title="Cancel this event?" subtitle=page.title icon="calendar" %}{% endif %}
+  <div class="nice-padding sheet-builder">
+    {% if restoring %}<p>The “Canceled” label goes away and people can sign up again.{% if people %} Nobody is emailed automatically, and {{ people }} {{ people|pluralize:"person was,people were" }} told it was canceled.{% endif %}</p>
+    {% else %}<p>It stays on the website and in the app, clearly marked “Canceled”, and nobody can sign up any more.</p>
+    <p>{% if people %}<strong>{{ people }} {{ people|pluralize:"person,people" }} who signed up will be emailed straight away.</strong>{% else %}Nobody has signed up, so no email is sent.{% endif %} Phones don’t buzz. Send an alert as well if people may be on their way.</p>{% endif %}
+    <form method="post">{% csrf_token %}
+      <button type="submit" class="button{% if not restoring %} no{% endif %}">{% if restoring %}Yes, it’s back on{% else %}Yes, cancel the event{% endif %}</button>
+      <a class="button button-secondary" href="{% url 'event_desk' %}">No, go back</a>
+    </form>
+  </div>
+{% endblock %}

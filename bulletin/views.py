@@ -2,6 +2,8 @@ import calendar as dates
 import json
 from datetime import date, timedelta
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.core.paginator import Paginator
@@ -17,9 +19,9 @@ from church import queries
 from church.models import HomePage, NewsletterPage, SiteSettings, ThoughtPage, settings_for
 from wagtail.models import Page
 from events.models import Event
-from events import inbox
+from events import conf
 
-from . import highlights, push
+from . import highlights, mail, push
 from .models import Announcement, Device, EmailPreference, GroupSignup, Sunday
 
 
@@ -31,10 +33,12 @@ def schedule():
     sheets = {sheet.slug: sheet for sheet in public_sheets().filter(starts_at__gte=timezone.now())}
     items = []
     for page in queries.upcoming_events():
-        sheet = sheets.pop(page.signup_slug, None)
+        sheets.pop(page.signup_slug, None)
+        # A canceled event stays listed, marked as canceled, so nobody travels to it.
+        sheet = page.sheet if page.sheet and page.sheet.is_published else None
         items.append(dict(date=page.date, title=page.title, time=page.time, place=page.location,
                           summary=page.summary, sample=page.is_sample or (sheet and sheet.is_sample),
-                          page=page, sheet=sheet))
+                          page=page, sheet=None if page.canceled else sheet, canceled=page.canceled))
     forms = []
     for sheet in sheets.values():
         if sheet.standalone:
@@ -43,7 +47,7 @@ def schedule():
             continue
         start = sheet.local_starts_at
         items.append(dict(date=start.date(), title=sheet.title,
-                          time=sheet.time_note or ("All day" if sheet.all_day else start.strftime("%H:%M")),
+                          time=sheet.time_label,
                           place=sheet.location, summary=sheet.summary or sheet.intro, sample=sheet.is_sample,
                           sheet=sheet))
     return sorted(items, key=lambda item: (item["date"], item["time"])), forms
@@ -67,7 +71,7 @@ def publications():
 
 
 def notices():
-    return Announcement.objects.select_related("event", "reading").filter(
+    return Announcement.objects.select_related("event", "event_page", "reading").filter(
         models.Q(reading=None) | models.Q(reading__in=publications()))
 
 
@@ -155,43 +159,66 @@ def latest(request):
     return JsonResponse({"id": notices().values_list("pk", flat=True).first() or 0})
 
 
+def own_preference(request):
+    """The confirmed subscription this browser may change without another email."""
+    token = request.session.get("email_updates")
+    return EmailPreference.objects.filter(token=token).first() if token else None
+
+
 @require_http_methods(["GET", "HEAD", "POST"])
 def details(request):
-    owner = request.user if inbox.allowed(request.user) else None
-    if owner:
-        preference = EmailPreference.objects.filter(owner=owner).first()
-    else:
-        preference = EmailPreference.objects.filter(owner=None, pk=request.session.get("demo_preference")).first()
+    preference, form, problem = own_preference(request), None, ""
     if request.method == "POST":
         if too_many("bulletin:preferences", 60):
             return HttpResponse(status=429)
-        if request.POST.get("scope") != ("owner" if owner else "preview"):
-            return HttpResponse("Your session changed. Reload My details and try again.", status=400)
-        news, events = request.POST.get("news") == "on", request.POST.get("events") == "on"
-        newsletters = request.POST.get("newsletters") == "on"
-        if not (news or events or newsletters):
-            if preference:
+        choices = {name: request.POST.get(name) == "on" for name in mail.CATEGORIES}
+        email = request.POST.get("email", "").strip().lower()
+        if preference and email in ("", preference.email):
+            if any(choices.values()):
+                mail.subscribe(preference.email, choices)
+                request.session["email_saved"] = "Saved. Your email updates have changed."
+            else:
                 preference.delete()
-            if not owner:
-                request.session.pop("demo_preference", None)
-        elif owner:
-            EmailPreference.objects.update_or_create(owner=owner, defaults={"news": news, "events": events, "newsletters": newsletters})
+                request.session.pop("email_updates", None)
+                request.session["email_saved"] = "You won’t get any more updates by email."
+            return redirect(reverse("bulletin:details") + "#email")
+        try:
+            validate_email(email)
+        except ValidationError:
+            problem = "Enter an email address like name@example.com."
         else:
-            preference = preference or EmailPreference()
-            preference.news, preference.events = news, events
-            preference.newsletters = newsletters
-            preference.save()
-            request.session["demo_preference"] = preference.pk
-        request.session["email_saved"] = True
-        return redirect(reverse("bulletin:details") + "#email")
+            problem = ("" if any(choices.values()) else "Tick at least one kind of update.") \
+                or mail.ask_to_confirm(email, choices)
+        if not problem:
+            request.session["email_saved"] = "Almost done. Open the link we just emailed you to start your updates."
+            return redirect(reverse("bulletin:details") + "#email")
+        form = {"email": email, **choices}
+    if form is None:
+        form = {name: getattr(preference, name, False) for name in ("email", *mail.CATEGORIES)}
+        form["email"] = form["email"] or getattr(request.user, "email", "")
     return render(request, "bulletin/details.html", {
-        "owner": owner, "preference": preference, "saved": request.session.pop("email_saved", False),
+        "live_email": conf.live_email(), "preference": preference, "form": form, "problem": problem,
+        "saved": request.session.pop("email_saved", ""),
     })
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def confirm(request, token):
+    found = mail.read_link(token)
+    if found and request.method == "POST":
+        request.session["email_updates"] = str(mail.subscribe(*found).token)
+        request.session["email_saved"] = "You’re all set. Your email updates are on."
+        return redirect(reverse("bulletin:details") + "#email")
+    email, choices = found or ("", None)
+    return render(request, "bulletin/confirm.html", {"email": email, "choices": choices})
 
 
 @require_http_methods(["GET", "HEAD", "POST"])
 def unsubscribe(request, token):
     if request.method == "POST":
+        if request.POST.get("action") == "change" and EmailPreference.objects.filter(token=token).exists():
+            request.session["email_updates"] = str(token)
+            return redirect(reverse("bulletin:details") + "#email")
         EmailPreference.objects.filter(token=token).delete()
     return render(request, "bulletin/unsubscribe.html", {"done": request.method == "POST"})
 

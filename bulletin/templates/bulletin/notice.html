@@ -4,4 +4,5 @@
   <p>{{ notice.message|linebreaksbr }}</p>
   {% if notice.reading %}<a href="{% url 'bulletin:story' notice.reading_id %}">{{ notice.reading.title }} →</a>{% endif %}
   {% if notice.event.is_published and not notice.event.is_template and not notice.event.is_canceled %}<a href="{{ notice.event.get_absolute_url }}?app=1">{{ notice.event.title }} →</a>{% endif %}
+  {% if notice.event_page.live and not notice.event_page.canceled %}<a href="{{ notice.event_page.url }}">{{ notice.event_page.title }} →</a>{% endif %}
 </article>

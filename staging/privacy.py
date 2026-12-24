@@ -6,7 +6,7 @@ selected categories after a second, signed confirmation.
 * Every response needs an active superuser and is never cached. GET shows an empty search form;
   addresses only travel in POST bodies, never in query strings, filenames or logs. Nothing is emailed.
 * Erasure covers event bookings (with their answers and email records), contact messages, prayer
-  requests and untouched, inactive account requests. It refuses active bookings for events that
+  requests, email updates and untouched, inactive account requests. It refuses active bookings for events that
   haven't finished (cancel first) and bookings with emails still queued or sending. Sign-in accounts
   are exported but never changed.
 * The confirmation proof is signed, expires, and is bound to the superuser, the address, the chosen
@@ -33,6 +33,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
+from bulletin.models import EmailPreference
 from church.models import ContactMessage, PrayerRequest
 from events.models import Answer, Event, Notification, Registration, Slot
 
@@ -48,6 +49,7 @@ CATEGORIES = {
     "registrations": "Event bookings, with their answers and email records",
     "contact_messages": "Contact form messages",
     "prayer_requests": "Prayer requests",
+    "email_updates": "Email updates they asked for",
     "account_requests": "Account requests still waiting for approval",
 }
 COUNT_LABELS = {
@@ -56,6 +58,7 @@ COUNT_LABELS = {
     "notifications": "booking email records",
     "contact_messages": "contact messages",
     "prayer_requests": "prayer requests",
+    "email_updates": "email update subscriptions",
     "account_requests": "account requests (with their unused accounts)",
     "accounts": "sign-in accounts (exported only, never erased)",
 }
@@ -126,8 +129,9 @@ def collect(email, lock=False):
         p.blocked = f"{problem} The account is kept. Handle it in Account requests." if problem else ""
 
     found = {"registrations": regs, "contact_messages": rows(ContactMessage, email__iexact=email),
-             "prayer_requests": rows(PrayerRequest, email__iexact=email), "account_requests": pending}
-    for key in ("contact_messages", "prayer_requests"):
+             "prayer_requests": rows(PrayerRequest, email__iexact=email),
+             "email_updates": rows(EmailPreference, email__iexact=email), "account_requests": pending}
+    for key in ("contact_messages", "prayer_requests", "email_updates"):
         for row in found[key]:
             row.blocked = ""
     found["accounts"] = users
@@ -205,6 +209,8 @@ def export_data(email, found):
                               "message": m.message} for m in found["contact_messages"]],
         "prayer_requests": [{"sent_at": _when(p.created_at), "name": p.name, "email": p.email, "request": p.request}
                             for p in found["prayer_requests"]],
+        "email_updates": [{"email": e.email, "church_news": e.news, "events": e.events, "newsletters": e.newsletters,
+                           "last_changed": _when(e.updated)} for e in found["email_updates"]],
         "accounts": [{
             "username": u.get_username(), "email": u.email, "first_name": getattr(u, "first_name", ""),
             "last_name": getattr(u, "last_name", ""), "active": u.is_active, "staff": u.is_staff,
@@ -233,6 +239,7 @@ def _delete(plan):
     Registration.objects.filter(pk__in=[r.pk for r in regs]).delete()
     ContactMessage.objects.filter(pk__in=[m.pk for m in plan.get("contact_messages", [])]).delete()
     PrayerRequest.objects.filter(pk__in=[p.pk for p in plan.get("prayer_requests", [])]).delete()
+    EmailPreference.objects.filter(pk__in=[e.pk for e in plan.get("email_updates", [])]).delete()
     # Deleting the unused, never-signed-in account removes its request too. Guarded again here.
     get_user_model()._default_manager.filter(
         pk__in=[p.user_id for p in plan.get("account_requests", [])], is_active=False, is_staff=False,

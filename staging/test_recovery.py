@@ -191,7 +191,7 @@ class RequestTests(RecoveryTestCase):
             responses.append((response.status_code, response["Location"]))
         self.assertEqual(set(responses), {(302, "/password-reset/sent/")})
         page = self.client.get("/password-reset/sent/")
-        self.assertContains(page, "If this address is eligible")
+        self.assertContains(page, "a reset link is on its way")
 
     def test_invalid_address_is_not_queued(self, queue):
         for value in ("not-an-address", "", "a@b@example.test", "x" * 250 + "@example.test"):

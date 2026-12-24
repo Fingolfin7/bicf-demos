@@ -1,18 +1,23 @@
 import csv
 import io
+from datetime import timedelta
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods, require_safe
+from django.views.decorators.http import require_GET, require_http_methods, require_POST, require_safe
 
-from . import conf, ics, privacy, services, tokens
+from . import conf, ics, notifications, privacy, services, tokens
 from .forms import RegistrationForm
 from .models import Answer, Event, Notification, Registration
+
+DOUBLE_TAP = timedelta(minutes=2)
 
 R = Registration.Status
 
@@ -87,15 +92,20 @@ def signup(request, slug):
                 is_open = event.registration_open()
             else:
                 url = reverse("events:thanks", args=[event.slug])
-                if result.created:
+                # A double tap sends the same random key twice within moments, before the first answer
+                # has set the session. Later, the key alone no longer opens the receipt.
+                tapped_twice = (result.registration.submission_key == d["submission_key"]
+                                and timezone.now() - result.registration.created_at < DOUBLE_TAP)
+                if result.created or tapped_twice:
                     # Only the original browser can manage the booking from its receipt.
-                    owned = request.session.get("own_bookings", [])
-                    request.session["own_bookings"] = (owned + [str(result.registration.public_id)])[-30:]
+                    public_id = str(result.registration.public_id)
+                    owned = [b for b in request.session.get("own_bookings", []) if b != public_id]
+                    request.session["own_bookings"] = (owned + [public_id])[-30:]
                 elif str(result.registration.public_id) not in request.session.get("own_bookings", []):
                     return render(request, "events/duplicate.html", {"event": event})
                 token = tokens.make(result.registration, tokens.THANKS)
                 app = "&app=1" if request.GET.get("app") == "1" else ""
-                return redirect(f"{url}?r={token}" + ("&dup=1" if result.duplicate and not result.created else "") + app)
+                return redirect(f"{url}?r={token}" + ("&dup=1" if result.registration.submission_key != d["submission_key"] else "") + app)
     else:
         form = RegistrationForm(slots=slots, questions=questions, consent_label=notice.consent_wording)
     status = 400 if (request.method == "POST" and (error or form.errors)) else 200
@@ -107,7 +117,7 @@ def signup(request, slug):
          "google_calendar_url": _calendar_url(event), "notice": notice,
          "review_key": privacy.review_key(notice, questions) if not event.sensitive else "",
          "notice_token": privacy.make_token(event, notice), "notice_token_field": privacy.TOKEN_FIELD,
-         "privacy_url": privacy.PRIVACY_URL},
+         "privacy_url": privacy.PRIVACY_URL, "live_email": conf.live_email()},
         status=status,
     )
 
@@ -132,6 +142,7 @@ def thanks(request, slug):
         "reviewed": reviewed,
         "cancel_token": tokens.make(reg, tokens.CANCEL) if owns and reg.is_active else None,
         "offer_token": tokens.make(reg, tokens.OFFER) if owns and reg.status == R.OFFERED else None,
+        "live_email": conf.delivers_to(reg.email),
         "event": event, "registration": reg, "duplicate": request.GET.get("dup") == "1",
         "google_calendar_url": _calendar_url(event), "privacy_url": privacy.PRIVACY_URL,
     }))
@@ -157,7 +168,7 @@ def cancel(request, token):
     if request.method == "POST" and reg.is_active:
         done = services.cancel(reg)
     return _private(render(request, "events/cancel.html", {
-        "registration": reg, "event": reg.event, "done": done,
+        "registration": reg, "event": reg.event, "done": done, "live_email": conf.delivers_to(reg.email),
     }))
 
 
@@ -171,6 +182,7 @@ def offer(request, token):
     expired = reg.status == R.OFFERED and reg.offer_expires_at and reg.offer_expires_at <= timezone.now()
     return _private(render(request, "events/offer.html", {
         "registration": reg, "event": reg.event, "accepted": accepted, "expired": expired,
+        "live_email": conf.delivers_to(reg.email),
         "cancel_token": tokens.make(reg, tokens.CANCEL),
         "offer_expires": reg.offer_expires_at.astimezone(conf.local_tz()) if reg.offer_expires_at else None,
     }))
@@ -267,7 +279,8 @@ def _email_status(regs):
     )
     for reg in regs:
         n = latest.get(reg.pk)
-        reg.email_status = ("Simulated" if n.status == Notification.Status.SENT else n.get_status_display()) if n else "—"
+        sent = n and n.status == Notification.Status.SENT
+        reg.email_status = ("Simulated" if sent and not n.live else n.get_status_display()) if n else "—"
         reg.email_failed = reg.pk in failed
     return regs
 
@@ -295,9 +308,8 @@ def _attach_answers(regs, columns):
     return regs
 
 
-@organizer_only
-def organizer_event(request, slug):
-    event = _organizer_event(request, slug)
+def attendee_context(request, event):
+    """Everything the attendee list shows. Callers check access to the event first."""
     regs = (event.registrations.select_related("slot").prefetch_related("answers")
             .order_by("slot__position", "slot_id", "created_at", "id"))
     status = request.GET.get("status")
@@ -306,11 +318,34 @@ def organizer_event(request, slug):
     columns = question_columns(event)
     regs = _attach_answers(_email_status(list(regs)), columns)
     failed = Notification.objects.filter(event=event, status=Notification.Status.FAILED).select_related("registration")
-    return _private(render(request, "events/organizer/event_detail.html", {
+    return {
         "event": event, "slots": _slot_totals(event), "registrations": regs,
         "statuses": R.choices, "status": status, "failed_notifications": failed,
         "question_headers": [label for _key, label in columns],
-    }))
+        "can_retry": request.user.has_perm("events.change_notification"),
+    }
+
+
+@organizer_only
+def organizer_event(request, slug):
+    event = _organizer_event(request, slug)
+    return _private(render(request, "events/organizer/event_detail.html", attendee_context(request, event)))
+
+
+@organizer_only
+@require_POST
+def organizer_retry(request, slug):
+    """Send this event's failed emails again."""
+    event = _organizer_event(request, slug)
+    if not request.user.has_perm("events.change_notification"):
+        raise PermissionDenied
+    failed = Notification.objects.filter(event=event, status=Notification.Status.FAILED)
+    ids = list(failed.values_list("pk", flat=True))
+    notifications.retry(failed)
+    result = notifications.process_outbox(ids=ids) if ids else {"sent": 0}
+    messages.success(request, f"{result['sent']} of {len(ids)} emails sent. Any others will be tried again automatically.")
+    back = request.POST.get("next", "")
+    return redirect(back if back.startswith("/admin/events/signups/") else reverse("events:organizer_event", args=[event.slug]))
 
 
 EXPORT_HEADERS = ["Slot", "Status", "Name", "Email", "Phone", "Notes", "Registered (Prague)",

@@ -1,0 +1,21 @@
+<table class="listing sheet-table desk-table">
+  <thead><tr><th scope="col">Event</th><th scope="col">When</th><th scope="col">Signups</th><th scope="col">Actions</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <th scope="row"><a href="{{ row.edit }}">{{ row.title }}</a>
+        <span class="sheet-badges">{% if row.canceled %}<span class="sheet-badge sheet-badge--canceled">Canceled</span>{% endif %}{% if not row.live %}<span class="sheet-badge">Draft</span>{% endif %}{% if row.sample %}<span class="sheet-badge sheet-badge--sample">Sample</span>{% endif %}{% if row.date and not row.page %}<span class="sheet-badge">Not on the website’s event list</span>{% endif %}</span></th>
+      <td data-label="When">{% if row.date %}{{ row.date|date:"D j M Y" }}<br>{{ row.time }}{% else %}Open form{% endif %}</td>
+      <td data-label="Signups">{% if row.sheet %}{{ row.sheet.taken }} of {{ row.sheet.total }} places taken{% if row.sheet.waiting %}<br>{{ row.sheet.waiting }} waiting{% endif %}{% if row.names %}<br><a href="{% url 'event_desk_signups' row.sheet.slug %}">See who<span class="w-sr-only"> signed up for {{ row.title }}</span></a>{% endif %}{% else %}No signup needed{% endif %}</td>
+      <td data-label="Actions">
+        <ul class="sheet-links">
+          <li><a href="{{ row.edit }}">Edit<span class="w-sr-only"> {{ row.title }}</span></a></li>
+          {% if row.alert %}<li><a href="{{ row.alert }}">Send an alert<span class="w-sr-only"> about {{ row.title }}</span></a></li>{% endif %}
+          {% if row.live and row.page %}<li><a href="{{ row.page.url }}">View<span class="w-sr-only"> {{ row.title }}</span></a></li>{% elif row.live and row.sheet %}<li><a href="{{ row.sheet.get_absolute_url }}">View<span class="w-sr-only"> {{ row.title }}</span></a></li>{% endif %}
+        </ul>
+        {% if row.reminder %}<small>Next alert: {{ row.reminder|date:"D j M, H:i" }}</small>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>

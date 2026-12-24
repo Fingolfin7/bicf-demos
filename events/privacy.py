@@ -5,7 +5,7 @@ Its version is a hash of everything that shapes what a visitor agrees to, so the
 server can tell when a form was loaded before the sheet or notice changed. The
 signed token carries only the sheet id and that version, never personal data.
 
-This is draft wording for testing with fictional details. It makes no legal claims.
+This is draft wording. It makes no legal claims and leadership still has to approve it.
 """
 
 import hashlib
@@ -13,6 +13,8 @@ import json
 from dataclasses import dataclass
 
 from django.core import signing
+
+from . import conf
 
 PRIVACY_URL = "/privacy/"
 NOTICE_SCHEMA = "draft1"  # bump when the wording below changes
@@ -60,14 +62,22 @@ def _paragraphs(event, days):
         purpose = "to run this form" if event.standalone else "to organize this event and contact you about it"
     after = "responses close" if event.standalone else "the event ends"
     plural = "" if days == 1 else "s"
+    live = conf.live_email()
+    if live and event.standalone:
+        mail = "We email you a confirmation and anything else about this form. Brevo delivers these emails for us."
+    elif live:
+        mail = ("We email you about this booking: a confirmation, any changes and a reminder. "
+                "Brevo delivers these emails for us.")
+    else:
+        mail = "Email is switched off on this copy of the site."
     return (
-        "Draft notice for testing. Please enter fictional details only.",
+        "Draft notice. This website is still being tested, and church leadership has not approved the wording yet.",
         f"We use your answers {purpose}.",
         "We ask for your name and email. Phone, notes and any question marked optional can be left blank. "
         "Please do not share health details, faith matters or prayer requests here.",
         f"Access is limited to {_audience(event)}. The services that host this website store it for us.",
         f"Automatic deletion is scheduled for {days} day{plural} after {after}.",
-        "No real email is sent for public signups on this test site.",
+        mail,
         "Canceling your place uses the link on your receipt and does not delete your details. "
         "To ask for a copy or for deletion, see the privacy page.",
     )

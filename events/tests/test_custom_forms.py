@@ -296,18 +296,18 @@ class StagingPublicSignupTests(TestCase):
         self.question = FormField.objects.create(event=self.event, label="Team", kind="text", position=0)
         self.url = reverse("events:signup", args=[self.event.slug])
 
-    def test_anonymous_can_sign_up_with_synthetic_address(self):
+    def test_anonymous_can_sign_up_with_a_real_address(self):
         response = self.client.get(self.url)
         self.assertContains(response, 'name="email"')
-        self.assertContains(response, "name@example.test")
+        self.assertNotContains(response, "@example.test")
+        self.assertNotContains(response, "fictional")
         bad = self.client.post(self.url, base_data(slot_key=str(self.slot.key), event=self.event,
-                                                   email="person@example.invalid"))
+                                                   email="person@"))
         self.assertEqual(bad.status_code, 400)
-        self.assertContains(bad, "@example.test", status_code=400)
         self.assertFalse(Registration.objects.exists())
         self.assertIn("email", bad.context["form"].errors)  # the address check ran, not a stale-notice rejection
         self.assertNotContains(bad, privacy.STALE_MESSAGE, status_code=400)
-        ok = self.client.post(self.url, base_data(slot_key=str(self.slot.key), event=self.event,
+        ok = self.client.post(self.url, base_data(slot_key=str(self.slot.key), event=self.event, email="ana@church-member.cz",
                                                   **{name(self.question): "Blue"}))
         self.assertEqual(ok.status_code, 302)
         self.assertEqual(Registration.objects.get().answers.get().value, "Blue")

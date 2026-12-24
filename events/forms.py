@@ -4,7 +4,6 @@ from datetime import date
 from decimal import Decimal
 
 from django import forms
-from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 
 # Limits for organizer-defined questions, so a visitor cannot store excessive data.
@@ -98,8 +97,6 @@ class RegistrationForm(forms.Form):
         self.slots = {s["key"]: s for s in slots}
         if len(choices) == 1:
             self.fields["slot"].initial = choices[0][0]
-        if settings.STAGING:
-            self.fields["email"].widget.attrs["placeholder"] = "name@example.test"
         self._questions = self._add_questions(questions)
 
     def _add_questions(self, questions):
@@ -158,10 +155,7 @@ class RegistrationForm(forms.Form):
         return out
 
     def clean_email(self):
-        email = self.cleaned_data["email"].lower()
-        if settings.STAGING and not email.endswith("@example.test"):
-            raise forms.ValidationError("Use a fictional address ending in @example.test for this preview.")
-        return email
+        return self.cleaned_data["email"].lower()
 
     def clean_slot(self):
         key = self.cleaned_data["slot"]

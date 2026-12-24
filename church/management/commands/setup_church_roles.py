@@ -1,6 +1,6 @@
 """Create the website roles. Safe to repeat; it only adds missing permissions.
 
-* Editors        – edit, preview and publish pages, photos, weekly groups, menus and church details.
+* Editors        – edit, preview and publish pages, photos, weekly groups, menus and church details, and send phone alerts.
 * Contact inbox  – read and delete contact form messages.
 * Prayer team    – read and delete prayer requests.
 
@@ -16,6 +16,7 @@ ROLE_MODEL_PERMS = {
     "Editors": [
         ("church", "add_group"), ("church", "change_group"), ("church", "delete_group"), ("church", "view_group"),
         ("church", "change_sitesettings"), ("church", "change_menusettings"),
+        ("bulletin", "send_alerts"),
     ],
     "Contact inbox": [("church", "view_contactmessage"), ("church", "delete_contactmessage")],
     "Prayer team": [("church", "view_prayerrequest"), ("church", "delete_prayerrequest")],

@@ -41,7 +41,19 @@ def upcoming_events(limit=None, parent=None):
     if parent is not None:
         qs = qs.child_of(parent)
     qs = qs.order_by("date", "pk").select_related("image")
-    return list(qs[:limit] if limit else qs)
+    pages = list(qs[:limit] if limit else qs)
+    sheets = sheets_for(page.signup_slug for page in pages)
+    for page in pages:
+        page.sheet = sheets.get(page.signup_slug)  # one query for the whole list
+    return pages
+
+
+def sheets_for(slugs):
+    """Signup sheets by address, whatever their state."""
+    Event, slugs = _event_model(), {slug for slug in slugs if slug}
+    if Event is None or not slugs:
+        return {}
+    return {sheet.slug: sheet for sheet in Event.objects.filter(slug__in=slugs, is_template=False)}
 
 
 def sorted_groups(include_sunday=True):

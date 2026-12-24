@@ -22,6 +22,16 @@ WAGTAIL_PASSWORD_RESET_ENABLED = False
 BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "")
 BICF_TEST_RECIPIENT = os.getenv("BICF_TEST_RECIPIENT", "")
+# Email is real: signups, updates people asked for, contact notices and password resets.
+# Set BICF_LIVE_EMAIL=0 in Render to stop all of it at once.
+EVENTS_LIVE_EMAIL = STAGING and os.getenv("BICF_LIVE_EMAIL", "1") == "1"
+# The free Brevo plan allows 300 a day and is shared with another project, so stay well below it.
+EVENTS_EMAIL_DAILY_LIMIT = int(os.getenv("BICF_EMAIL_DAILY_LIMIT", "150"))
+CHURCH_FORM_NOTIFIER = "church.notify.new_entry"
+# Prayer requests go to the site owner until leadership names a prayer team. BICF_PRAYER_FORM=0 closes the form.
+CHURCH_CLOSED_FORMS = {"prayer"} if os.getenv("BICF_PRAYER_FORM") == "0" else set()
+# Set BICF_ALWAYS_ON=1 on a paid Render plan: the site never sleeps, so no outside timer is needed.
+ALWAYS_ON = os.getenv("BICF_ALWAYS_ON") == "1"
 INSTALLED_APPS = [
     "staging", "events", "church", "bulletin",
     "wagtail.contrib.settings", "wagtail.contrib.redirects", "wagtail.embeds",

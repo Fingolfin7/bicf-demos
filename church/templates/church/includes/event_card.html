@@ -3,9 +3,10 @@
     {% picture e.image sizes="(min-width: 900px) 30vw, 90vw" alt="" loading="lazy" %}
     {% include 'church/includes/datecross.html' with date=e.date time=e.time %}
   </div>
+  {% if e.canceled %}<p class="x-sample">Canceled</p>{% endif %}
   {% if e.is_sample %}<p class="x-sample">Sample event</p>{% endif %}
   <h3 class="x-event__title"><a href="{% pageurl e %}">{{ e.title }}</a></h3>
   <p class="x-event__meta">{{ e.location }}</p>
   <p>{{ e.summary }}</p>
-  {% if e.signup_slug %}<a class="x-arrow" href="{{ e.signup_url }}">Sign up</a>{% endif %}
+  {% if e.signup_open %}<a class="x-arrow" href="{{ e.signup_url }}">Sign up</a>{% elif e.canceled %}{% elif e.sheet.is_published %}<p class="x-event__meta">Signups are closed.</p>{% endif %}
 </article>

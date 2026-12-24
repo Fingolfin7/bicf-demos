@@ -1,4 +1,8 @@
-"""Outbox delivery. Only explicitly marked owner tests can leave the sandbox."""
+"""Outbox delivery.
+
+With EVENTS_LIVE_EMAIL on, signup email goes to the address the person gave. Without it,
+and always for reserved test addresses, Brevo only checks the message in its sandbox.
+"""
 
 import base64
 import logging
@@ -9,7 +13,7 @@ from datetime import timedelta
 
 import requests
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Q, Sum
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import escape, linebreaks, urlize
@@ -37,6 +41,10 @@ class PermanentSendError(Exception):
     pass
 
 
+class SendLater(Exception):
+    """Today's email allowance is used up. Wait without counting a failed attempt."""
+
+
 @dataclass
 class Message:
     to: str
@@ -44,8 +52,9 @@ class Message:
     text: str
     html: str
     tag: str
-    attachments: list = field(default_factory=list)
-    delivery_id: str = ''  # [(filename, bytes)]
+    attachments: list = field(default_factory=list)  # [(filename, bytes)]
+    delivery_id: str = ""
+    unsubscribe: str = ""  # address shown by mail programs as an Unsubscribe button
 
 
 # ---------------------------------------------------------------- backends
@@ -66,7 +75,7 @@ class SinkBackend:
 
 
 class BrevoBackend:
-    """Ordinary sends always use the sandbox, including all public registrations."""
+    """``send`` stays in the sandbox. Only ``send_live`` and the owner test reach an inbox."""
 
     def __init__(self, api_key, sender_email, sender_name="BICF"):
         self.api_key = api_key
@@ -85,6 +94,8 @@ class BrevoBackend:
         }
         if message.delivery_id:
             data["headers"]["idempotencyKey"] = message.delivery_id
+        if message.unsubscribe:
+            data["headers"]["List-Unsubscribe"] = f"<{message.unsubscribe}>"
         if message.attachments:
             data["attachment"] = [
                 {"name": name, "content": base64.b64encode(content).decode("ascii")}
@@ -94,6 +105,13 @@ class BrevoBackend:
 
     def send(self, message):
         return self._post(self.payload(message))
+
+    def send_live(self, message):
+        if not conf.delivers_to(message.to):
+            raise PermanentSendError("Real email is switched off for this address.")
+        data = self.payload(message)
+        data["headers"].pop("X-Sib-Sandbox")
+        return self._post(data)
 
     def send_inbox_test(self, notification):
         target = inbox.recipient()
@@ -204,6 +222,31 @@ def _when(event):
     return text
 
 
+def greeting(name):
+    """Anyone can type a name on a public form, so never pass a link on in our email."""
+    name = " ".join((name or "").split())
+    if not name or len(name) > 80 or re.search(r"[/@<>]|www\.|\w\.\w{2,}", name, re.I):
+        return "there"
+    return name
+
+
+def allowance_left(now):
+    """How many more real emails may go out today, counting signups and announcements together."""
+    from bulletin.models import Announcement
+
+    since = now - timedelta(days=1)
+    announced = Announcement.objects.filter(published__gt=since).aggregate(n=Sum("emails_sent"))["n"] or 0
+    return conf.daily_email_limit() - announced - Notification.objects.filter(live=True, sent_at__gt=since).count()
+
+
+def check_allowance(address, now):
+    recent = Notification.objects.filter(live=True, sent_at__gt=now - timedelta(days=1))
+    if allowance_left(now) <= 0:
+        raise SendLater("Waiting: today's email limit is used up.")
+    if recent.filter(to_email__iexact=address).count() >= conf.daily_recipient_limit():
+        raise SendLater("Waiting: this address already had many emails today.")
+
+
 def render(n, *, sandbox=False):
     reg, event = n.registration, n.event
     base = conf.site_url()
@@ -215,8 +258,8 @@ def render(n, *, sandbox=False):
     context = {
         "n": None if sandbox else n,
         "event": event,
-        "registration": ({"name": "Sample attendee", "get_status_display": reg.get_status_display()}
-                         if sandbox else reg),
+        "registration": {"name": "Sample attendee" if sandbox else greeting(reg.name),
+                         "get_status_display": reg.get_status_display()},
         "slot": reg.slot,
         "when": _when(event),
         "event_url": ics.event_url(event),
@@ -281,14 +324,24 @@ def _deliver(pk, backend, now):
     if not still_relevant(n, now):
         mine.update(status=N.SKIPPED, locked_until=None, updated_at=timezone.now(), last_error="No longer applicable")
         return "skipped"
+    live = False
     try:
         if n.registration and n.registration.inbox_test and n.kind in (K.CONFIRMATION, K.CANCELLATION):
             if not isinstance(backend, BrevoBackend):
                 raise PermanentSendError("Private inbox test requires Brevo.")
             provider_id = backend.send_inbox_test(n)
+            live = True
+        elif isinstance(backend, BrevoBackend) and conf.delivers_to(n.to_email):
+            check_allowance(n.to_email, now)
+            provider_id = backend.send_live(render(n))
+            live = True
         else:
             message = render(n, sandbox=isinstance(backend, BrevoBackend))
             provider_id = backend.send(message)
+    except SendLater as exc:
+        mine.update(status=N.PENDING, locked_until=None, next_attempt_at=now + timedelta(hours=1),
+                    attempts=max(n.attempts - 1, 0), last_error=str(exc))
+        return "retry"
     except PermanentSendError as exc:
         mine.update(status=N.FAILED, locked_until=None, updated_at=timezone.now(), last_error=_redact(str(exc)))
         logger.warning("Notification %s failed permanently", pk)
@@ -309,6 +362,7 @@ def _deliver(pk, backend, now):
         return "retry"
     mine.update(
         status=N.SENT,
+        live=live,
         sent_at=timezone.now(),
         locked_until=None,
         provider_message_id=provider_id or "",
@@ -338,14 +392,18 @@ def retry(queryset):
     )
 
 
-def run_scheduler(now=None):
-    """One scheduler tick: waitlist offers/expiry, reminders, then delivery."""
+def run_scheduler(now=None, cleanup=True):
+    """One scheduler tick: waitlist offers/expiry, reminders, phone alerts, then delivery."""
     from . import services
 
     now = now or timezone.now()
     offers = services.refresh_all_waitlists(now)
     reminders = services.queue_reminders(now)
+    from bulletin import alerts
+    alerts.run_due(now)
     stats = process_outbox(now=now)
+    if not cleanup:
+        return {"offers": offers, "reminders": reminders, **stats}
     from staging.retention import automatic_cleanup
     automatic_cleanup(now=now)  # skipped unless deletion is allowed here
     return {"offers": offers, "reminders": reminders, **stats}

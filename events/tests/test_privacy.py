@@ -90,13 +90,13 @@ class NoticeContentTests(NoticeMixin, TestCase):
 
     def test_wording_covers_test_use_audience_purpose_retention_and_requests(self):
         text = privacy.current_notice(self.event).text
-        self.assertIn("Draft notice for testing", text)
-        self.assertIn("fictional details only", text)
+        self.assertIn("Draft notice. This website is still being tested", text)
+        self.assertNotIn("fictional", text)
         self.assertIn("to organize this event and contact you about it", text)
         self.assertIn("authorized event organizers", text)
         self.assertIn("services that host this website", text)
         self.assertIn(f"{DAYS} days after the event ends", text)
-        self.assertIn("No real email is sent", text)
+        self.assertIn("Email is switched off", text)
         self.assertIn("does not delete your details", text)
         self.assertIn("privacy page", text)
         self.assertIn("optional", text)
@@ -374,9 +374,7 @@ class BuilderPrivacyFieldTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="privacy_purpose"')
         self.assertContains(response, 'name="sensitive"')
-        self.assertContains(response, "Sensitive sheets are for testing only.")
-        self.assertContains(response, "Use made-up data only")
-        self.assertContains(response, "leadership approval")
+        self.assertContains(response, "Ask church leadership before using a restricted sheet.")
         self.assertContains(response, "If nobody is assigned, only site administrators can.")
 
 
@@ -389,12 +387,12 @@ class PublicPrivacyLinkTests(TestCase):
         self.assertContains(response, 'aria-describedby="request-privacy"')
         self.assertRegex(response.content.decode(), r'<a href="[^"]*privacy[^"]*">privacy page</a>')
 
-    def test_disabled_contact_and_prayer_forms_link_privacy(self):
+    @override_settings(CHURCH_CLOSED_FORMS={"prayer"})
+    def test_contact_and_closed_prayer_forms_link_privacy(self):
         from church.tests.utils import make_site_tree
 
         make_site_tree()
         for path in ("/contact/", "/prayer-box/"):
             with self.subTest(path=path):
                 response = self.client.get(path)
-                self.assertContains(response, "This form is closed during testing")
-                self.assertRegex(response.content.decode(), r'<a href="[^"]*privacy[^"]*">privacy page</a>')
+                self.assertRegex(response.content.decode(), r'<a href="[^"]*privacy[^"]*">')

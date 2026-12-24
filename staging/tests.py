@@ -51,7 +51,9 @@ class StagingTests(TestCase):
         self.assertNotContains(self.client.get("/install/"), "Sign out of preview")
         self.assertRedirects(self.client.get("/crossroads/"), "/", fetch_redirect_response=False)
         self.assertRedirects(self.client.get("/crossroads/week"), "/week", fetch_redirect_response=False)
-        self.assertEqual(self.client.get("/healthz/").status_code, 200)
+        with self.assertNumQueries(0):  # a constant health check must not keep the database awake
+            self.assertEqual(self.client.get("/healthz/").status_code, 200)
+        self.assertEqual(self.client.get("/healthz/?db=1").status_code, 200)
         self.assertEqual(self.client.get("/robots.txt").content, b"User-agent: *\nDisallow: /\n")
         for url in ("/sw.js", "/favicon.ico", "/missing-page/", "/uploads/images/missing.jpg",
                     "/signup/no-such-event/", "/signup/no-such-event/calendar.ics",
@@ -72,10 +74,13 @@ class StagingTests(TestCase):
                 response = method(url)
                 self.assertGated(response)
                 self.assertPrivateHeaders(response)
-        for url in ("/", "/contact/", "/install/", "/uploads/images/a.jpg",
+        for url in ("/", "/install/", "/uploads/images/a.jpg",
                     "/signup/no-such-event/availability.json", "/healthz/"):
             for method in (self.client.post, self.client.put, self.client.delete, self.client.options):
                 self.assertGated(method(url))
+        self.assertOpen(self.client.post("/contact/"))  # visitors can write to the church
+        for method in (self.client.put, self.client.delete):
+            self.assertGated(method("/contact/"))
 
     @override_settings(STAGING=True)
     def test_gate_sign_in_and_sessions(self):

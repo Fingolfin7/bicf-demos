@@ -1,13 +1,13 @@
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
-from django.urls import path, reverse
+from django.urls import include, path, reverse
 from wagtail import hooks
 from wagtail.admin.menu import MenuItem
 from wagtail.snippets.models import register_snippet
 from wagtail.snippets.views.snippets import SnippetViewSet, SnippetViewSetGroup
 
 from .models import ContactMessage, Group, HomePage, PrayerRequest
-from . import reading
+from . import event_desk, home_panel, reading
 
 
 def editable_home(request):
@@ -42,6 +42,26 @@ def reading_urls():
 @hooks.register("register_admin_menu_item")
 def reading_menu():
     return reading.ReadingMenu("Articles & newsletters", reverse("reading_desk"), icon_name="doc-full", order=215)
+
+
+class EventsMenuItem(MenuItem):
+    def is_shown(self, request):
+        return event_desk.can_use(request.user)
+
+
+@hooks.register("register_admin_urls")
+def event_urls():
+    return [path("events/", include(event_desk.urlpatterns))]
+
+
+@hooks.register("register_admin_menu_item")
+def events_menu():
+    return EventsMenuItem("Events", reverse("event_desk"), name="events", icon_name="calendar", order=50)
+
+
+@hooks.register("construct_homepage_panels")
+def start_panel(request, panels):
+    panels.insert(0, home_panel.StartPanel(request))
 
 
 class GroupViewSet(SnippetViewSet):

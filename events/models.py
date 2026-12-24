@@ -52,7 +52,7 @@ class Event(models.Model):
     standalone = models.BooleanField(default=False, help_text="Use the start time as a signup deadline only.")
     is_template = models.BooleanField(default=False)
     sensitive = models.BooleanField(default=False, verbose_name="Restricted attendee list",
-        help_text="Only assigned organizers and superusers can see responses. Use fictional details only.")
+        help_text="Only assigned organizers and superusers can see responses.")
     privacy_purpose = models.CharField(max_length=280, blank=True,
         help_text="Explain why you need the answers in plain language. Visible to visitors.")
     retention_days = models.PositiveSmallIntegerField(null=True, blank=True,
@@ -108,6 +108,19 @@ class Event(models.Model):
     @property
     def local_ends_at(self):
         return self.ends_at.astimezone(local_tz()) if self.ends_at else None
+
+    @property
+    def time_label(self):
+        """The time as shown beside the date on the website and in the app."""
+        if self.time_note:
+            return self.time_note
+        start, end = self.local_starts_at, self.local_ends_at
+        several_days = end and end.date() != start.date()
+        if self.all_day:
+            return f"{start:%A} to {end:%A}" if several_days else "All day"
+        if several_days:
+            return f"{start:%A %H:%M} to {end:%A %H:%M}"
+        return f"{start:%H:%M}–{end:%H:%M}" if end else f"{start:%H:%M}"
 
 
 class Slot(models.Model):
@@ -277,6 +290,7 @@ class Notification(models.Model):
     attempts = models.PositiveIntegerField(default=0)
     next_attempt_at = models.DateTimeField(default=timezone.now)
     locked_until = models.DateTimeField(null=True, blank=True)
+    live = models.BooleanField(default=False, editable=False, help_text="Sent to a real inbox, not simulated.")
     sent_at = models.DateTimeField(null=True, blank=True)
     provider_message_id = models.CharField(max_length=200, blank=True)
     last_error = models.TextField(blank=True)

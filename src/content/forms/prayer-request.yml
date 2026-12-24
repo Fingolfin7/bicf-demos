@@ -2,10 +2,10 @@ title: Prayer box
 intro: If you have need of prayer, fill in this form and our team will be praying for you. Your name and email are optional.
 submitLabel: Send prayer request
 successTitle: We'll be praying
-successMessage: Your request has gone to our prayer team. They will be praying for you.
+successMessage: Your request has reached BICF, and we will be praying for you.
 sendTo: we-are@bicf.cz
 storeEntries: false
-consent: I agree that the BICF prayer team may read this request. It will not be shared with anyone else.
+consent: I agree that the people at BICF who look after prayer requests may read this. It will not be shared with anyone else.
 fields:
   - label: Your prayer request
     name: request

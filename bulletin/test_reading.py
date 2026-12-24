@@ -11,7 +11,7 @@ from church.models import HomePage, NewsletterPage, ThoughtPage
 from events.tests.helpers import make_event
 from church.tests.utils import make_site_tree, stream
 from . import mail
-from .models import Announcement, EmailPreference
+from .models import Announcement
 
 
 @override_settings(STAGING=True)
@@ -56,18 +56,18 @@ class ReadingTests(TestCase):
         for path in ("/app/", "/app/read/", "/app/updates/"):
             self.assertNotContains(self.client.get(path), "This Friday")
 
-    @override_settings(HOST="bicf-staging.onrender.com")
+    @override_settings(HOST="bicf-staging.onrender.com", EVENTS_LIVE_EMAIL=True, BREVO_API_KEY="mock",
+                       BREVO_SENDER_EMAIL="sender@church-member.cz")
     def test_sample_newsletter_and_independent_preferences(self):
         call_command("seed_friday")
         call_command("seed_friday")
         issue = NewsletterPage.objects.get()
-        self.client.post("/app/details/", {"scope": "preview", "newsletters": "on"})
-        self.assertTrue(EmailPreference.objects.get().newsletters)
+        mail.subscribe("ana@church-member.cz", {"newsletters": True})
         with patch("bulletin.mail.notifications.get_backend") as backend:
             self.assertEqual(mail.deliver(Announcement.objects.create(title="News", message="Test")), "No subscribers")
             result = mail.deliver(Announcement.objects.create(title="Weekly", message="Test", reading=issue))
-            self.assertEqual(result, "1 simulated")
-            self.assertIn(f"/app/read/{issue.pk}/", backend.return_value.send.call_args.args[0].text)
+            self.assertEqual(result, "1 sent")
+            self.assertIn(f"/app/read/{issue.pk}/", backend.return_value.send_live.call_args.args[0].text)
         self.assertEqual(self.client.get(issue.url).status_code, 200)
 
     def test_social_links_and_appearance(self):

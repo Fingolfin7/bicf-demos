@@ -1,0 +1,3 @@
+{% if wake_overdue %}<div class="help-block help-warning" role="note">
+  <p><strong>Alerts may go out late.</strong> This free test site goes to sleep when nobody uses it, and {% if last_wake %}its timer last woke it {{ last_wake|timesince }} ago instead of every hour{% else %}no timer has woken it yet{% endif %}. An alert more than 3 hours late is not sent.{% if user.is_superuser %} <a href="{% url 'alerts_timer' %}">Set up a reliable timer</a>.{% else %} A site administrator can fix this.{% endif %}</p>
+</div>{% endif %}

@@ -1,0 +1,19 @@
+{% extends "bulletin/base.html" %}
+{% block title %}Confirm email updates{% endblock %}
+{% block content %}
+<h1>Email updates</h1>
+{% if not choices %}
+<p>This link has expired or isn’t complete. <a href="{% url 'bulletin:details' %}#email">Choose your updates again</a> and we’ll send a new one.</p>
+{% else %}
+<form method="post" class="panel">
+  {% csrf_token %}
+  <p>Send these updates to <b>{{ email }}</b>?</p>
+  <ul>
+    {% if choices.news %}<li>Church news</li>{% endif %}
+    {% if choices.events %}<li>Event announcements</li>{% endif %}
+    {% if choices.newsletters %}<li>Friday newsletters</li>{% endif %}
+  </ul>
+  <button class="button">Yes, send me these</button>
+</form>
+{% endif %}
+{% endblock %}

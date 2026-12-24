@@ -2,7 +2,8 @@
   <time class="date" datetime="{{ item.date|date:'Y-m-d' }}"><b>{{ item.date|date:"j" }}</b>{{ item.date|date:"M" }}</time>
   <div>
     {% if item.sample %}<span class="sample">Sample</span>{% endif %}
-    <h3>{{ item.title }}</h3>
+    {% if item.canceled %}<span class="sample">Canceled</span>{% endif %}
+    <h3>{% if item.canceled %}<s>{{ item.title }}</s>{% else %}{{ item.title }}{% endif %}</h3>
     {% if item.service %}<p>Sunday service · {% firstof item.speaker "Speaker to be announced" %}</p>{% endif %}
     <p>{% if item.date.year != today.year %}{{ item.date|date:"Y" }} · {% endif %}{% if item.date|date:"l" not in item.time %}{{ item.date|date:"D" }} · {% endif %}{{ item.time }}{% if item.place %} · {{ item.place }}{% endif %}</p>
     {% if item.summary %}<details><summary>About</summary><p>{{ item.summary|linebreaksbr }}</p></details>{% endif %}

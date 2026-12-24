@@ -7,12 +7,11 @@
   <label><input type="radio" name="theme" value="light"> Light</label>
   <label><input type="radio" name="theme" value="dark"> Dark</label>
 </fieldset>
-<p>Save your details for event and group signups or <a href="#email">manage email preferences</a>.</p>
+<p>Save your details for event and group signups or <a href="#email">choose email updates</a>.</p>
 <form class="panel" id="profile" autocomplete="off">
   <h2>Signup autofill</h2>
-  <p>For this demo, use fictional details and an email ending in <b>@example.test</b>.</p>
   <label>Full name<input id="profile-name" type="text" maxlength="200" placeholder="Alex Taylor"></label>
-  <label>Email<input id="profile-email" type="email" maxlength="254" pattern=".+@example\.[Tt][Ee][Ss][Tt]" placeholder="alex@example.test" title="Use a fictional @example.test address"></label>
+  <label>Email<input id="profile-email" type="email" maxlength="254" placeholder="alex@example.com"></label>
   <label>Phone (optional)<input id="profile-phone" type="tel" maxlength="50"></label>
   <details>
     <summary>Address &amp; other details</summary>
@@ -40,21 +39,20 @@
 <p>Saved only in this browser or app. Anyone using it can see these details. Clearing them here won’t change submitted registrations.</p>
 <form class="panel" id="email" action="{% url 'bulletin:details' %}" method="post">
   {% csrf_token %}
-  <h2>Email preferences</h2>
-  {% if owner %}
-    <input type="hidden" name="scope" value="owner">
-    <p>Receive real staging announcements at your verified owner email. This is separate from signup autofill.</p>
+  <h2>Email updates</h2>
+  {% if saved %}<p role="status"><b>{{ saved }}</b></p>{% endif %}
+  {% if problem %}<p role="alert"><b>{{ problem }}</b></p>{% endif %}
+  {% if live_email %}
+  <p>{% if preference %}You get updates at <b>{{ preference.email }}</b>. Untick everything and save to stop them.{% else %}Get church updates in your inbox. We’ll email you a link to confirm your address first.{% endif %}</p>
+  <label>Email<input type="email" name="email" maxlength="254" autocomplete="email" placeholder="alex@example.com" value="{{ form.email }}" required></label>
+  <label><input type="checkbox" name="news" {% if form.news %}checked{% endif %}> Church news</label>
+  <label><input type="checkbox" name="events" {% if form.events %}checked{% endif %}> Event announcements</label>
+  <label><input type="checkbox" name="newsletters" {% if form.newsletters %}checked{% endif %}> Friday newsletters</label>
+  <p>Emails about your own signups are separate. We only use this address for the updates you choose. <a href="/privacy/">Privacy</a></p>
+  <button class="button">{% if preference %}Save{% else %}Email me the link{% endif %}</button>
   {% else %}
-    <input type="hidden" name="scope" value="preview">
-    <p>This demo saves your choices on the server for this browser session and simulates delivery. No email will arrive.</p>
-    {% if not user.is_authenticated %}<p><a href="/review/?next=/app/details/">Owner sign in</a> for real test emails.</p>{% endif %}
+  <p>Email is switched off on this copy of the site.</p>
   {% endif %}
-  <label><input type="checkbox" name="news" {% if preference.news %}checked{% endif %}> Church news</label>
-  <label><input type="checkbox" name="events" {% if preference.events %}checked{% endif %}> Event announcements</label>
-  <label><input type="checkbox" name="newsletters" {% if preference.newsletters %}checked{% endif %}> Friday newsletters</label>
-  <p>Uncheck all and save to unsubscribe. Booking confirmations and reminders are separate.</p>
-  <button class="button">Save email preferences</button>
-  {% if saved %}<p role="status">{% if preference %}Email preferences saved.{% else %}Announcement emails are off.{% endif %}</p>{% endif %}
 </form>
 <a href="/app/updates/#notifications">Manage phone notifications →</a>
 {% endblock %}

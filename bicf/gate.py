@@ -36,7 +36,7 @@ OPEN_VIEWS = frozenset({  # any method; views do their own checks
 })
 PUBLIC_VIEWS = frozenset({  # visitor reads only
     "bulletin:home", "bulletin:calendar", "bulletin:groups", "bulletin:updates",
-    "bulletin:latest", "bulletin:details", "bulletin:unsubscribe",
+    "bulletin:latest", "bulletin:details", "bulletin:unsubscribe", "bulletin:confirm",
     "bulletin:reading", "bulletin:story",
     "wagtail_serve", "install", "crossroads", "sw", "favicon", "healthz", "robots",
     "events:signup", "events:calendar", "events:availability", "events:thanks",
@@ -46,12 +46,20 @@ READ_METHODS = frozenset({"GET", "HEAD"})
 RESET_POSTS = 20  # per minute, all clients together
 
 
+def has_form(path):
+    """Only pages with the contact form or prayer box take visitor input."""
+    from church.models import StandardPage
+    return StandardPage.objects.live().filter(slug=path.strip("/").split("/")[-1]).exclude(form="").exists()
+
+
 def is_public(request, match):
     name = match.view_name if match else None
     if name in OPEN_VIEWS:
         return True
-    if request.method == "POST" and name in {"bulletin:details", "bulletin:unsubscribe"}:
+    if request.method == "POST" and name in {"bulletin:details", "bulletin:unsubscribe", "bulletin:confirm"}:
         return True
+    if request.method == "POST" and name == "wagtail_serve":
+        return has_form(request.path)
     if request.method == "POST" and name in {"events:signup", "events:cancel", "events:offer", "bulletin:device"}:
         # CSRF runs first. The management views additionally verify a purpose-specific signature.
         return True
@@ -95,6 +103,9 @@ class StagingAccess:
             # Bound anonymous test writes even when bots reset their cookies.
             if too_many("signup:all", 90):
                 return HttpResponse("Please wait a minute and try again.", status=429)
+        if request.method == "POST" and request.resolver_match.view_name == "wagtail_serve":
+            if too_many("church-form:all", 20):  # contact form
+                return HttpResponse("Please wait a minute and try again.", status=429)
         if not settings.STAGING or request.user.is_authenticated:
             return None
         if is_public(request, getattr(request, "resolver_match", None)):
@@ -104,9 +115,11 @@ class StagingAccess:
 
 
 def health(request):
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT 1")
-        cursor.fetchone()
+    """Render calls this constantly, so it leaves the database asleep. ?db=1 checks the database too."""
+    if request.GET.get("db"):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
     return HttpResponse("ok", content_type="text/plain")
 
 

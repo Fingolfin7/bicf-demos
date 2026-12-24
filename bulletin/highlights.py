@@ -27,8 +27,9 @@ def _automatic(home, events):
                 yield {"title": photo["word"], "href": photo.href, "image": photo["image"],
                        "alt": photo["alt"], "label": "Life at BICF"}
             break
-    if events:
-        yield _event(events[0])
+    going_ahead = next((item for item in events if not item.get("canceled")), None)
+    if going_ahead:
+        yield _event(going_ahead)
     issue = NewsletterPage.objects.live().public().order_by("-date", "-pk").select_related("image").first()
     article = latest_thought()
     for post in (issue, article):
@@ -37,6 +38,7 @@ def _automatic(home, events):
 
 
 def _manual(home, events, forms):
+    events = [item for item in events if not item.get("canceled")]
     pages = {item["page"].pk: _event(item) for item in events if item.get("page")}
     sheets = {item["sheet"].slug: _event(item) for item in events if item.get("sheet")}
     for sheet in forms:

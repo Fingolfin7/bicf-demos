@@ -10,10 +10,11 @@
         <div class="x-eventfacts">
           {% include 'church/includes/datecross.html' with date=page.date time=page.time %}
           <div>
+            {% if page.canceled %}<p class="x-sample">Canceled</p>{% endif %}
             {% if page.is_sample %}<p class="x-sample">Sample event</p>{% endif %}
             <p class="x-event__meta">{{ page.date|date:"l j F Y" }} · {{ page.time }}</p>
             <p class="x-event__meta">{{ page.location }}</p>
-            {% if page.signup_slug %}<a class="x-btn" href="{{ page.signup_url }}">Sign up</a>{% endif %}
+            {% if page.signup_open %}<a class="x-btn" href="{{ page.signup_url }}">Sign up</a>{% elif page.canceled %}{% elif page.sheet.is_published %}<p class="x-event__meta">Signups are closed.</p>{% endif %}
           </div>
         </div>
         <div class="x-prose">{% for block in page.body %}{% include_block block with block_id=block.id %}{% endfor %}</div>

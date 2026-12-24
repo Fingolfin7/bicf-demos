@@ -7,7 +7,10 @@
 <form method="post" class="panel">
   {% csrf_token %}
   <p>Stop church news, newsletters and event announcements by email? This won’t change booking messages or phone notifications.</p>
-  <button class="button">Unsubscribe</button>
+  <div class="actions">
+    <button class="button">Unsubscribe</button>
+    <button class="button clear" name="action" value="change">Change what I get</button>
+  </div>
 </form>
 {% endif %}
 {% endblock %}

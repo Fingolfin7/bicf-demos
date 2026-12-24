@@ -1,0 +1,53 @@
+{% extends "events/builder/base.html" %}
+{% block titletag %}{% if alert %}Edit alert{% else %}New alert{% endif %}{% endblock %}
+{% block content %}
+  {% if alert %}{% include "wagtailadmin/shared/header.html" with title="Edit alert" subtitle=alert.title icon="mobile-alt" %}
+  {% else %}{% include "wagtailadmin/shared/header.html" with title="New alert" icon="mobile-alt" %}{% endif %}
+  <div class="nice-padding sheet-builder">
+    <p class="sheet-nav"><a href="{% url 'alerts_index' %}">← All alerts</a></p>
+    <form method="post" class="sheet-form" novalidate data-builder>
+      {% csrf_token %}
+      {% if form.errors %}<div class="sheet-summary" role="alert" tabindex="-1" data-focus-on-load>
+        <h2>Nothing was sent or saved yet. Please check these:</h2>
+        <ul>{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}{% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ error }}</li>{% endfor %}{% endfor %}</ul>
+      </div>{% endif %}
+      <section class="sheet-section">
+        {% include "events/builder/_field.html" with field=form.title %}
+        {% include "events/builder/_field.html" with field=form.message %}
+        {% include "events/builder/_field.html" with field=form.link %}
+      </section>
+      <fieldset class="sheet-section desk-when">
+        <legend><h2>{{ form.when.label }}</h2></legend>
+        {% for radio in form.when %}<div class="sheet-field sheet-field--checkbox" data-toggle="when-{{ radio.data.value }}">{{ radio.tag }}<label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>{% endfor %}
+        {% for error in form.when.errors %}<p class="sheet-field__error">{{ error }}</p>{% endfor %}
+        <div data-shown-by="when-at">
+          {% include "bulletin/desk/_wake.html" %}
+          <div class="sheet-grid sheet-grid--times">
+            {% include "events/builder/_field.html" with field=form.date %}
+            {% include "events/builder/_field.html" with field=form.time %}
+          </div>
+          <div class="sheet-grid">
+            {% include "events/builder/_field.html" with field=form.repeat %}
+            {% include "events/builder/_field.html" with field=form.repeat_until wrap="data-repeat-until" %}
+          </div>
+        </div>
+        <div data-shown-by="when-before">
+          {% include "bulletin/desk/_wake.html" %}
+          <div class="sheet-grid sheet-grid--times">
+            {% include "events/builder/_field.html" with field=form.days_before %}
+            {% include "events/builder/_field.html" with field=form.before_time %}
+          </div>
+        </div>
+      </fieldset>
+      <section class="sheet-section">
+        <h2>Who sees it?</h2>
+        {% include "events/builder/_field.html" with field=form.phone %}
+        {% if form.email %}{% include "events/builder/_field.html" with field=form.email %}{% endif %}
+      </section>
+      <div class="sheet-actions">
+        <button type="submit" class="button" data-send-label="Send now" data-plan-label="{% if alert %}Save changes{% else %}Schedule{% endif %}">{% if alert %}Save changes{% else %}Send or schedule{% endif %}</button>
+        <a href="{% url 'alerts_index' %}" class="button button-secondary">Leave without saving</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

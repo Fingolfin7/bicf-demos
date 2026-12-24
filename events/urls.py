@@ -14,5 +14,6 @@ urlpatterns = [
     path("signup/<slug:slug>/availability.json", views.availability, name="availability"),
     path("organizer/events/", views.organizer_events, name="organizer_events"),
     path("organizer/events/<slug:slug>/", views.organizer_event, name="organizer_event"),
+    path("organizer/events/<slug:slug>/retry/", views.organizer_retry, name="organizer_retry"),
     path("organizer/events/<slug:slug>/export.<str:fmt>", views.organizer_export, name="organizer_export"),
 ]

@@ -122,8 +122,8 @@ class PrayerForm(CrossroadsForm):
     intro = "If you have need of prayer, fill in this form and our team will be praying for you. Your name and email are optional."
     submit_label = "Send prayer request"
     success_title = "We’ll be praying"
-    success_message = "Your request has reached the BICF prayer team. They will be praying for you."
-    consent_text = "I agree that the BICF prayer team may read this request. It will not be shared with anyone else."
+    success_message = "Your request has reached BICF, and we will be praying for you."
+    consent_text = "I agree that the people at BICF who look after prayer requests may read this. It will not be shared with anyone else."
     widths = {"name": "half", "email": "half"}
 
     request = forms.CharField(label="Your prayer request", max_length=5000, widget=forms.Textarea(attrs={"rows": 5}))

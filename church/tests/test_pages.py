@@ -3,6 +3,7 @@ from wagtail.models import Site
 
 from church.blocks import FACT_DEFAULTS, MISSION_POINTS, QUARTER_DEFAULTS
 from church.models import SiteSettings, VisitPage
+from events.tests.helpers import make_event
 
 from .utils import TempMediaMixin, make_site_tree, publish, stream
 
@@ -29,6 +30,7 @@ class PageRenderingTests(TempMediaMixin, TestCase):
                         "link": {"label": "Open the prayer box", "page": None, "url": "/prayer-box/"}}),
         )
         publish(home)
+        make_event(slug="christmas-volunteers")
 
     def test_home_renders_every_section(self):
         r = self.client.get("/")

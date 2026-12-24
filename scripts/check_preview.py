@@ -83,7 +83,7 @@ def verify(browser, label, options):
     manifest = context.request.get(BASE + "/static/pwa/site.webmanifest")
     assert manifest.headers["content-type"].startswith("application/manifest+json")
     assert manifest.json()["display"] == "standalone"
-    assert manifest.json()["start_url"] == "/"
+    assert manifest.json()["start_url"] == "/app/"
     if label == "android":
         check_recovery(page)
         page.goto(BASE + "/signup/church-weekend/")

@@ -29,7 +29,7 @@
     <div id="offline-warning" role="status" hidden>You're offline. Reconnect for updates and signups.</div>
     <a id="fresh" href="/app/updates/" hidden>New announcement · Read now →</a>
     {% block content %}{% endblock %}
-    {% if user.is_superuser %}<p><a href="/staff/bulletin/announcement/add/">Publish an announcement</a></p>{% endif %}
+    {% if perms.bulletin.send_alerts %}<p><a href="/admin/alerts/add/">Send an alert</a></p>{% endif %}
     {% if perms.wagtailadmin.access_admin %}<p><a href="/admin/reading/">Edit articles and newsletters</a></p>{% endif %}
   </main>
   {% with tab=request.resolver_match.url_name %}

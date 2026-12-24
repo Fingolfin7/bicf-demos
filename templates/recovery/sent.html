@@ -2,7 +2,7 @@
 {% block title %}Check your email{% endblock %}
 {% block content %}
 <h1>Check your email</h1>
-<p class="notice" role="status">If this address is eligible, we’ll send a reset link. Only the verified site owner receives email during testing.</p>
-<p>The link works once and expires after 30 minutes. If nothing arrives within a few minutes, check your spam folder or ask your website administrator. Accounts still waiting for approval can't be reset.</p>
+<p class="notice" role="status">If this address belongs to a volunteer account, a reset link is on its way.</p>
+<p>The link works once and expires after 30 minutes. If nothing arrives within a few minutes, check your spam folder or ask your website administrator. Accounts still waiting for approval can’t be reset, and site administrators need another administrator’s help.</p>
 <p><a class="tap" href="{% url 'review' %}">Back to sign in</a></p>
 {% endblock %}
