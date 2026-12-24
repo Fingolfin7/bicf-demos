@@ -4,7 +4,7 @@ Reviewed 24 December 2026 at commit `03c3e9a`. The findings below describe that 
 
 ## Fixed since the review
 
-These are changed in the code and covered by tests. They reach the live site with the next deployment.
+These are changed in the code and covered by tests.
 
 * **A1, A2, B2:** one New event form. The page follows its signup sheet, and a canceled event says so everywhere.
 * **A5, A6:** a double tap shows the receipt, and the help text is visible.
@@ -15,7 +15,12 @@ These are changed in the code and covered by tests. They reach the live site wit
 * **C3, partly:** the site keeps its own time while awake, but on the free host it still needs a punctual outside timer to wake it.
 * **D8:** the smoke test expects `/app/`.
 
-Still open: A3 in the full page editor, A4, A7 in the signup sheet builder, B4 to B10, C4, C5 and D1 to D7.
+* **A3:** dates use the browser's own date box. A date typed anywhere else that can't be read gives an error instead of saving today.
+* **B4:** Publish is the main button, beside Save draft. The approval step that locked pages is gone.
+* **B6:** photos can be up to 25 MB, including iPhone HEIC. The site shrinks them and removes the location stored in them.
+* **B8:** the signup sheet form asks for title, date, place and choices first. The rest is under More options. It warns before unsaved work is lost, and each error links to its field.
+
+Still open: A4, A7 in the signup sheet builder, B5, B7, B9, B10, C4, C5 and D1 to D7.
 
 **In short:** the machinery works. Signups are stored, places are never oversold, the waiting list moves up, and push reaches a real phone. The trouble is in what volunteers see. Several ordinary actions go wrong silently, and an event lives in two places that can disagree. Fix group A before giving volunteers access.
 

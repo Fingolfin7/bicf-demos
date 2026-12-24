@@ -170,6 +170,27 @@ class CreateTests(BuilderTestCase):
                 self.assertContains(response, "Nothing was saved", status_code=400)
                 self.assertFalse(Event.objects.exists())
 
+    def test_web_address_is_made_from_the_title(self):
+        self.client.post(ADD, sheet_data(slots=[slot_row("Digging")], slug=""))
+        self.client.post(ADD, sheet_data(slots=[slot_row("Digging")], slug=""))
+        self.client.post(ADD, sheet_data(slots=[slot_row("Digging")], slug="", title="Příprava jídla"))
+        self.assertEqual(sorted(Event.objects.values_list("slug", flat=True)),
+                         ["garden-day", "garden-day-2", "priprava-jidla"])
+
+    def test_the_short_form_asks_for_the_essentials_first(self):
+        html = self.client.get(ADD).content.decode()
+        more = html.index("<summary>More options</summary>")
+        for name in ("title", "standalone", "starts_at", "location", "slots-0-label", "slots-0-capacity"):
+            self.assertLess(html.index(f'name="{name}"'), more, name)
+        for name in ("slug", "status", "is_template", "is_sample", "sensitive"):
+            self.assertGreater(html.index(f'name="{name}"'), more, name)
+        self.assertNotIn('desk-more" open', html)
+
+    def test_errors_are_listed_with_links_and_open_hidden_fields(self):
+        response = self.client.post(ADD, sheet_data(slots=[slot_row("", 3)], slug="cancel", title=""))
+        for text in ('href="#id_title"', 'href="#id_slug"', 'href="#id_slots-0-label"', 'desk-more" open', "data-unsaved"):
+            self.assertContains(response, text, status_code=400)
+
     def test_preview_before_saving(self):
         data = sheet_data(
             slots=[slot_row("Watering", 2)], action="preview",

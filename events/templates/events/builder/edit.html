@@ -23,75 +23,48 @@
       </section>
     {% endif %}
 
-    <form method="post" id="sheet-form" class="sheet-form" novalidate data-builder>
+    <form method="post" id="sheet-form" class="sheet-form" novalidate data-builder{% if sheet.is_bound %} data-unsaved{% endif %}>
       {% csrf_token %}
       {% if has_errors %}
         <div class="sheet-summary" role="alert" tabindex="-1" data-focus-on-load>
-          <h2>Nothing was saved. Please fix the highlighted fields.</h2>
-          {% for error in sheet.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+          <h2>Nothing was saved yet. Please check these:</h2>
+          <ul>{% for error in sheet.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+          {% for field in sheet %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ error }}</li>{% endfor %}{% endfor %}
+          {% for error in slots.non_form_errors %}<li><a href="#slots-title">What people sign up for</a>: {{ error }}</li>{% endfor %}
+          {% for form in slots %}{% if form.errors %}<li><a href="#{{ form.label.id_for_label }}">Choice {{ forloop.counter }}</a>: see the note there.</li>{% endif %}{% endfor %}
+          {% for error in questions.non_form_errors %}<li><a href="#questions-title">Extra questions</a>: {{ error }}</li>{% endfor %}
+          {% for form in questions %}{% if form.errors %}<li><a href="#{{ form.label.id_for_label }}">Question {{ forloop.counter }}</a>: see the note there.</li>{% endif %}{% endfor %}</ul>
         </div>
       {% endif %}
       <p class="w-sr-only" aria-live="polite" data-builder-status></p>
 
-      <section class="sheet-section" aria-labelledby="basics-title">
-        <h2 id="basics-title">Basics</h2>
-        <div class="sheet-grid">
-          {% include "events/builder/_field.html" with field=sheet.title wrap="data-title-field" %}
-          {% include "events/builder/_field.html" with field=sheet.slug wrap="data-slug-field" %}
-          {% include "events/builder/_field.html" with field=sheet.status %}
-        </div>
+      <section class="sheet-section">
+        {% include "events/builder/_field.html" with field=sheet.title %}
         {% include "events/builder/_field.html" with field=sheet.standalone wrap="data-standalone" %}
-        {% include "events/builder/_field.html" with field=sheet.is_template %}
-        {% include "events/builder/_field.html" with field=sheet.is_sample %}
-      </section>
-
-      <section class="sheet-section" aria-labelledby="privacy-title">
-        <h2 id="privacy-title">Privacy</h2>
-        {% include "events/builder/_field.html" with field=sheet.privacy_purpose %}
-        <p class="sheet-field__help">Finish “We use your answers …” with a purpose, for example “to plan the picnic rota”. Visitors see this beside the checkbox. If it changes while the form is open, they must read and agree again.</p>
-        {% include "events/builder/_field.html" with field=sheet.sensitive %}
-        <div class="help-block help-warning" role="note" id="sensitive-warning">
-          <p><strong>Ask church leadership before using a restricted sheet.</strong> They need to agree what you may collect and who may see it.</p>
-          <p>Do not ask about health, faith or prayer needs on any sheet.</p>
-          <p>Only organizers assigned to a sensitive sheet, and site administrators, can see its signups and exports. If nobody is assigned, only site administrators can.</p>
-        </div>
-      </section>
-
-      <section class="sheet-section" aria-labelledby="when-title">
-        <h2 id="when-title">When and where</h2>
         <div class="sheet-grid">
-          {% include "events/builder/_field.html" with field=sheet.starts_at %}
+          {% include "events/builder/_field.html" with field=sheet.starts_at wrap="data-starts" %}
           {% include "events/builder/_field.html" with field=sheet.ends_at wrap="data-event-only" %}
-          {% include "events/builder/_field.html" with field=sheet.registration_closes_at %}
-          {% include "events/builder/_field.html" with field=sheet.time_note wrap="data-event-only" %}
-          {% include "events/builder/_field.html" with field=sheet.location %}
         </div>
-        {% include "events/builder/_field.html" with field=sheet.all_day wrap="data-event-only" %}
-        {% if not is_new %}<p class="sheet-field__help">Changing the date, time or place queues a notice to everyone signed up.</p>{% endif %}
-      </section>
-
-      <section class="sheet-section" aria-labelledby="text-title">
-        <h2 id="text-title">Text</h2>
+        {% include "events/builder/_field.html" with field=sheet.location %}
         {% include "events/builder/_field.html" with field=sheet.intro %}
-        {% include "events/builder/_field.html" with field=sheet.summary %}
-        {% include "events/builder/_field.html" with field=sheet.description %}
+        {% if not is_new %}<p class="sheet-field__help">If you change the date, time or place, everyone who signed up is emailed.</p>{% endif %}
       </section>
 
       <section class="sheet-section" aria-labelledby="slots-title" data-formset="slots">
-        <h2 id="slots-title">Slots</h2>
-        <p class="sheet-field__help">The choices people sign up for. Slots with signups can be hidden (untick “Active”) but not removed, and their capacity cannot go below the places already taken.</p>
+        <h2 id="slots-title">What can people choose?</h2>
+        <p class="sheet-field__help">One line is enough if people just say they’re coming. Add more for jobs, dishes or dates.</p>
         {{ slots.management_form }}
         {% for error in slots.non_form_errors %}<p class="sheet-field__error" role="alert">{{ error }}</p>{% endfor %}
         <ol class="sheet-rows" data-rows>
           {% for form in slots %}{% include "events/builder/_row.html" with kind="slot" %}{% endfor %}
         </ol>
         <template data-empty-row>{% include "events/builder/_row.html" with form=slots.empty_form kind="slot" %}</template>
-        <button type="button" class="button button-secondary" data-add-row hidden>Add a slot</button>
+        <button type="button" class="button button-secondary" data-add-row hidden>Add another choice</button>
       </section>
 
       <section class="sheet-section" aria-labelledby="questions-title" data-formset="questions">
         <h2 id="questions-title">Extra questions</h2>
-        <p class="sheet-field__help">Asked after name, email and phone. Removing a question keeps answers already given.</p>
+        <p class="sheet-field__help">We already ask for name, email and phone. Only add what you really need, and never ask about health, faith or prayer needs.</p>
         {{ questions.management_form }}
         {% for error in questions.non_form_errors %}<p class="sheet-field__error" role="alert">{{ error }}</p>{% endfor %}
         <ol class="sheet-rows" data-rows>
@@ -99,17 +72,41 @@
         </ol>
         <template data-empty-row>{% include "events/builder/_row.html" with form=questions.empty_form kind="question" %}</template>
         <button type="button" class="button button-secondary" data-add-row hidden>Add a question</button>
+        <div class="sheet-purpose">{% include "events/builder/_field.html" with field=sheet.privacy_purpose %}</div>
       </section>
 
+      <details class="sheet-section desk-more"{% if more_open %} open{% endif %}>
+        <summary>More options</summary>
+        <div class="sheet-grid">
+          {% include "events/builder/_field.html" with field=sheet.registration_closes_at %}
+          {% include "events/builder/_field.html" with field=sheet.time_note wrap="data-event-only" %}
+          {% include "events/builder/_field.html" with field=sheet.slug %}
+          {% if not is_new %}{% include "events/builder/_field.html" with field=sheet.status %}{% else %}{{ sheet.status.as_hidden }}{% endif %}
+        </div>
+        {% include "events/builder/_field.html" with field=sheet.all_day wrap="data-event-only" %}
+        {% include "events/builder/_field.html" with field=sheet.is_sample %}
+        {% include "events/builder/_field.html" with field=sheet.is_template %}
+        {% include "events/builder/_field.html" with field=sheet.summary %}
+        {% include "events/builder/_field.html" with field=sheet.description %}
+        {% include "events/builder/_field.html" with field=sheet.sensitive %}
+        <div class="help-block help-warning" role="note" id="sensitive-warning">
+          <p><strong>Ask church leadership before using a restricted sheet.</strong> They need to agree what you may collect and who may see it.</p>
+          <p>Only organizers assigned to it, and site administrators, can see its signups and exports. If nobody is assigned, only site administrators can.</p>
+        </div>
+      </details>
+
       <div class="sheet-actions">
-        <button type="submit" name="action" value="save" class="button">{% if event.is_published %}Save changes{% else %}Save draft{% endif %}</button>
         {% if event.is_published %}
-          <button type="submit" name="action" value="unpublish" class="button button-secondary">Save and unpublish</button>
-        {% elif not event.is_template %}
-          <button type="submit" name="action" value="publish" class="button button-secondary">Save and publish</button>
+          <button type="submit" name="action" value="save" class="button">Save changes</button>
+          <button type="submit" name="action" value="unpublish" class="button button-secondary">Take it offline</button>
+        {% elif event.is_template %}
+          <button type="submit" name="action" value="save" class="button">Save template</button>
+        {% else %}
+          <button type="submit" name="action" value="publish" class="button">Publish</button>
+          <button type="submit" name="action" value="save" class="button button-secondary">Save as a draft</button>
         {% endif %}
         <button type="submit" name="action" value="preview" class="button button-secondary">Preview</button>
-        <a href="{% url 'signup_sheets_index' %}" class="button button-secondary">Cancel</a>
+        <a href="{% url 'signup_sheets_index' %}" class="button button-secondary">Leave without saving</a>
       </div>
     </form>
   </div>

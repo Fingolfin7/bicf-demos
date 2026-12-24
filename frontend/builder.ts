@@ -1,6 +1,6 @@
 // Signup sheet builder (Wagtail admin): add, remove and reorder slot and
-// question rows, show or hide fields that depend on other choices, and suggest
-// a signup address from the title. The server validates everything; without
+// question rows, show or hide fields that depend on other choices, and warn
+// before unsaved work is lost. The server validates everything; without
 // this script rows can still be removed and reordered with the "Remove" box
 // and position numbers. Loaded as a classic deferred script.
 
@@ -139,6 +139,8 @@
   if (standalone) {
     const sync = (): void => {
       form.querySelectorAll<HTMLElement>('[data-event-only]').forEach((el) => { el.hidden = standalone.checked; });
+      const starts = form.querySelector<HTMLElement>('[data-starts] label');
+      if (starts?.firstChild) starts.firstChild.textContent = standalone.checked ? 'Open until' : 'Starts';
     };
     standalone.addEventListener('change', sync);
     sync();
@@ -165,15 +167,22 @@
     showNeeded();
   }
 
-  /* ---------- suggest the signup address from the title (new sheets only) ---------- */
-  const title = form.querySelector<HTMLInputElement>('[data-title-field] input');
-  const slug = form.querySelector<HTMLInputElement>('[data-slug-field] input');
-  if (title && slug && !slug.disabled) {
-    let touched = slug.value.trim() !== '';
-    const slugify = (text: string): string =>
-      text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
-    slug.addEventListener('input', () => { touched = slug.value.trim() !== ''; });
-    title.addEventListener('input', () => { if (!touched) slug.value = slugify(title.value); });
-  }
+  /* ---------- warn before leaving with unsaved changes ---------- */
+  let unsaved = form.hasAttribute('data-unsaved');
+  const changed = (): void => { unsaved = true; };
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
+  form.addEventListener('click', (e: MouseEvent) => {
+    if ((e.target as Element | null)?.closest('[data-add-row], [data-move]')) changed();
+  });
+  form.addEventListener('submit', (e: SubmitEvent) => { if (!e.defaultPrevented) unsaved = false; });
+  form.querySelector('.sheet-actions a')?.addEventListener('click', () => { unsaved = false; });
+  window.addEventListener('beforeunload', (e: BeforeUnloadEvent) => { if (unsaved) e.preventDefault(); });
+
+  /* ---------- links in the list of errors open the part they point to ---------- */
+  form.querySelector('.sheet-summary')?.addEventListener('click', (e: Event) => {
+    const link = (e.target as Element | null)?.closest('a');
+    const target = link && document.getElementById(link.hash.slice(1));
+    target?.closest('details')?.setAttribute('open', '');
+  });
 })();

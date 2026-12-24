@@ -1,6 +1,7 @@
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import include, path, reverse
+from django.utils.safestring import mark_safe
 from wagtail import hooks
 from wagtail.admin.menu import MenuItem
 from wagtail.snippets.models import register_snippet
@@ -62,6 +63,18 @@ def events_menu():
 @hooks.register("construct_homepage_panels")
 def start_panel(request, panels):
     panels.insert(0, home_panel.StartPanel(request))
+
+
+@hooks.register("construct_page_action_menu")
+def publish_first(menu_items, request, context):
+    """Publish is the main button for people who may publish; "Save draft" stays beside it."""
+    menu_items.sort(key=lambda item: item.name != "action-publish")
+
+
+@hooks.register("insert_global_admin_js")
+def keep_typed_dates():
+    # Otherwise the pop-up calendar silently swaps a date it can't read for today's.
+    return mark_safe("<script>jQuery.fn.datetimepicker.defaults.validateOnBlur = false;</script>")
 
 
 class GroupViewSet(SnippetViewSet):

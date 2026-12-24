@@ -10,8 +10,8 @@
     </section>
     <section class="sheet-section" aria-labelledby="templates-title">
       <h2 id="templates-title">Templates</h2>
-      <p class="sheet-field__help">Reusable starting points. Templates are never published; “Use template” makes a new draft with fresh slots and questions.</p>
-      {% if templates %}{% include "events/builder/_list.html" with rows=templates %}{% else %}<p>No templates yet. Tick “Reusable template” on a sheet, or duplicate one as a template.</p>{% endif %}
+      <p class="sheet-field__help">Reusable starting points. Templates are never published; “Use template” makes a new draft with the same choices and questions.</p>
+      {% if templates %}{% include "events/builder/_list.html" with rows=templates %}{% else %}<p>No templates yet. Tick “Save as a template” on a sheet, or duplicate one as a template.</p>{% endif %}
     </section>
   </div>
 {% endblock %}

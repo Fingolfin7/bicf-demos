@@ -40,6 +40,11 @@ def settings_for(model, request=None):
     return model.for_site(site)
 
 
+def date_panel(name):
+    """The browser's own date box. Wagtail's turns a date typed any other way into today."""
+    return FieldPanel(name, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+
+
 def image_field(help_text=""):
     return models.ForeignKey(IMAGE_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", help_text=help_text)
 
@@ -483,7 +488,7 @@ class EventPage(CrossroadsPage):
 
     base_form_class = EventPageForm
     content_panels = Page.content_panels + [
-        MultiFieldPanel([FieldPanel("date"), FieldPanel("time"), FieldPanel("location")], heading="When and where"),
+        MultiFieldPanel([date_panel("date"), FieldPanel("time"), FieldPanel("location")], heading="When and where"),
         FieldPanel("summary"), FieldPanel("image"), FieldPanel("body"), FieldPanel("signup_slug"), FieldPanel("called_off"), FieldPanel("is_sample"),
     ]
     search_fields = Page.search_fields + [index.SearchField("summary"), index.FilterField("date")]
@@ -560,7 +565,7 @@ class ReadingPage(CrossroadsPage):
     body = StreamField(ReadingStreamBlock(), blank=True, help_text="Add text, photos, link previews, events and signup sheets.")
 
     content_panels = Page.content_panels + [
-        FieldPanel("date"), FieldPanel("author"), FieldPanel("excerpt"), FieldPanel("image"), FieldPanel("scripture"), FieldPanel("body"),
+        date_panel("date"), FieldPanel("author"), FieldPanel("excerpt"), FieldPanel("image"), FieldPanel("scripture"), FieldPanel("body"),
     ]
     search_fields = Page.search_fields + [index.SearchField("excerpt"), index.SearchField("body")]
     parent_page_types = ["church.ThoughtIndexPage"]

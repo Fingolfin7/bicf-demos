@@ -1,0 +1,19 @@
+{% load wagtailadmin_tags %}
+{% comment %}Publish and Save draft side by side, with anything else behind the arrow (order set in church/wagtail_hooks.py).{% endcomment %}
+{% if show_menu and 'name="action-publish"' in default_menu_item %}
+  <style>
+    .desk-publish { display: flex; gap: .5rem; }
+    .desk-publish > .button { flex: none; width: auto; }
+    .desk-publish .w-dropdown-button { flex: 0 1 auto; width: auto; margin: 0; }
+    .desk-publish .action-save { background: transparent; border-color: rgb(255 255 255 / .6); }
+    .desk-publish .action-save:hover { background: rgb(255 255 255 / .15); }
+  </style>
+  <div class="desk-publish">
+    {{ default_menu_item }}
+    {% if rendered_menu_items|length > 1 %}
+      {% dropdown_button button=rendered_menu_items.0 toggle_icon="arrow-up" keep_mounted=True %}
+        {% for item in rendered_menu_items|slice:"1:" %}{{ item }}{% endfor %}
+      {% enddropdown_button %}
+    {% else %}{{ rendered_menu_items.0 }}{% endif %}
+  </div>
+{% else %}{% include "wagtailadmin/shared/action_menu/menu.html" %}{% endif %}

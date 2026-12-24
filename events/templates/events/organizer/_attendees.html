@@ -4,9 +4,9 @@
     <a href="{% url 'events:organizer_export' event.slug 'csv' %}">CSV</a>
   </p>
 
-  <h2>Slots</h2>
+  <h2>Choices</h2>
   <table class="organizer__table">
-    <thead><tr><th scope="col">Slot</th><th scope="col">Capacity</th><th scope="col">Confirmed</th><th scope="col">Offered</th><th scope="col">Remaining</th><th scope="col">Waitlist</th><th scope="col">Canceled/expired</th></tr></thead>
+    <thead><tr><th scope="col">Choice</th><th scope="col">Capacity</th><th scope="col">Confirmed</th><th scope="col">Offered</th><th scope="col">Remaining</th><th scope="col">Waitlist</th><th scope="col">Canceled/expired</th></tr></thead>
     <tbody>
     {% for s in slots %}
       <tr><td>{{ s.label }}{% if not s.is_active %} <small>(hidden)</small>{% endif %}</td><td>{{ s.capacity }}</td><td>{{ s.confirmed }}</td><td>{{ s.offered }}</td><td>{{ s.remaining }}</td><td>{{ s.waitlisted }}</td><td>{{ s.canceled }}</td></tr>
@@ -36,7 +36,7 @@
   </form>
   <div class="organizer__scroll" tabindex="0" role="region" aria-label="Registrations table">
   <table class="organizer__table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Slot</th><th scope="col">Status</th><th scope="col">Registered (Prague)</th><th scope="col">Email</th><th scope="col">Notes</th>{% for header in question_headers %}<th scope="col" class="organizer__answer">{{ header }}</th>{% endfor %}</tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Choice</th><th scope="col">Status</th><th scope="col">Registered (Prague)</th><th scope="col">Email</th><th scope="col">Notes</th>{% for header in question_headers %}<th scope="col" class="organizer__answer">{{ header }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% timezone "Europe/Prague" %}
     {% for r in registrations %}

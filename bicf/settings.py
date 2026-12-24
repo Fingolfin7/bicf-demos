@@ -107,8 +107,12 @@ STORAGES = {
     "default": {"BACKEND": "staging.storage.DatabaseStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
-WAGTAILIMAGES_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
-WAGTAILIMAGES_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"]
+# Phone photos are welcome as they are; church/photos.py shrinks them before they are stored.
+WAGTAILIMAGES_IMAGE_FORM_BASE = "church.photos.PhotoForm"
+WAGTAILIMAGES_MAX_UPLOAD_SIZE = 25 * 1024 * 1024
+WAGTAILIMAGES_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif", "heic"]
+# Editors publish their own work. The approval step had no approvers and only locked pages.
+WAGTAIL_WORKFLOW_ENABLED = False
 WAGTAILDOCS_EXTENSIONS = ["pdf"]
 WAGTAILDOCS_MAX_UPLOAD_SIZE = 5 * 1024 * 1024
 WAGTAILDOCS_SERVE_METHOD = "serve_view"

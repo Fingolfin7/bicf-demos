@@ -26,6 +26,9 @@ from .admin import RESERVED_SLUGS
 from .forms import MAX_QUESTIONS, RegistrationForm
 from .models import Event, FormField, Slot
 
+# Shown behind "More options"; opened when one of them has an error.
+MORE_OPTIONS = ("registration_closes_at", "time_note", "slug", "status", "all_day", "is_sample", "is_template",
+                "summary", "description", "sensitive")
 ACTIONS = ("save", "publish", "unpublish", "preview")
 DT_FORMAT = "%Y-%m-%dT%H:%M"
 # Definitions copied when duplicating; dates are shifted, flags are reset.
@@ -88,36 +91,57 @@ class SheetForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 4}),
         }
         labels = {
-            "starts_at": "Event date or signup deadline (Prague time)",
-            "ends_at": "Ends (Prague time)",
-            "registration_closes_at": "Signups close (Prague time)",
-            "is_template": "Reusable template",
-            "is_sample": "Sample / test sheet",
-            "standalone": "Standalone sheet (not a calendar event)",
+            "title": "What is it for?",
+            "standalone": "This is a form or rota, not an event",
+            "starts_at": "Starts",
+            "location": "Where",
+            "intro": "Message above the form",
+            "registration_closes_at": "Close signups early",
+            "slug": "Web address",
+            "ends_at": "Ends",
+            "all_day": "All day",
+            "time_note": "Say the time in words instead",
+            "summary": "Short description",
+            "description": "Longer description",
+            "privacy_purpose": "Why you need the answers",
+            "is_template": "Save as a template to copy from",
+            "is_sample": "This is only a test",
         }
         help_texts = {
-            "slug": "Signup address /signup/<slug>/. It cannot change once saved.",
-            "is_template": "Templates are never published. Duplicate one to start a new sheet.",
-            "is_sample": "Shown publicly with a clear “sample” label.",
-            "standalone": "Hides calendar links; the date above becomes the signup deadline.",
-            "status": "Canceling queues a notice to everyone signed up.",
-            "registration_closes_at": "Optional. Defaults to the date above.",
+            "standalone": "People can fill it in until the date below. It doesn’t appear in the calendar.",
+            "intro": "",
+            "slug": "The part after /signup/. Leave it empty and we’ll make one from the title. It can’t change later.",
+            "all_day": "",
+            "time_note": "For example “after the service”.",
+            "privacy_purpose": "Finish the sentence “We use your answers …”, for example “to plan the picnic rota”. People see it when they sign up.",
+            "is_template": "A template is never published. Copy it whenever you need a new sheet.",
+            "is_sample": "It gets a clear “sample” label on the website.",
+            "status": "If you choose Canceled, everyone who signed up is emailed.",
+            "registration_closes_at": "Leave empty to keep signups open until the event starts.",
         }
 
     def __init__(self, *args, action="save", **kwargs):
         super().__init__(*args, **kwargs)
         self.action = action
+        self.fields["starts_at"].help_text = "Brno time."
+        if self["standalone"].value():
+            self.fields["starts_at"].label = "Open until"
         if self.instance.sensitive:
             self.fields["sensitive"].disabled = True
             self.fields["sensitive"].help_text = "Only a superuser in Staff can lift this restriction."
         if self.instance.pk:
             # Disabled fields ignore submitted data, so a tampered slug is never saved.
             self.fields["slug"].disabled = True
+            self.fields["slug"].help_text = "This can’t change, because people may already have the link."
+        else:
+            self.fields["slug"].required = False
 
     def clean_slug(self):
         slug = self.cleaned_data["slug"]
         if self.instance.pk:
             return self.instance.slug
+        if not slug:
+            return free_slug(self.cleaned_data.get("title", ""))
         if slug in RESERVED_SLUGS:
             raise forms.ValidationError("This address is reserved. Please choose another.")
         return slug
@@ -135,7 +159,7 @@ class SheetForm(forms.ModelForm):
         if start and end and end < start:
             self.add_error("ends_at", "The end must be after the start.")
         if start and closes and closes > start:
-            self.add_error("registration_closes_at", "Signups must close by the date above.")
+            self.add_error("registration_closes_at", "Signups must close before the start.")
         if data.get("is_template"):
             if self.action == "publish":
                 self.add_error("is_template", "Templates cannot be published. Untick this or duplicate it.")
@@ -150,7 +174,8 @@ class SlotForm(forms.ModelForm):
         fields = ["label", "note", "capacity", "waitlist_enabled", "is_active", "position"]
         widgets = {"capacity": forms.NumberInput(attrs={"min": 0, "inputmode": "numeric"}),
                    "position": forms.NumberInput(attrs={"min": 0, "data-position": ""})}
-        labels = {"waitlist_enabled": "Waitlist when full", "is_active": "Active (shown on the sheet)"}
+        labels = {"label": "What people sign up for", "capacity": "Places", "note": "Note",
+                  "waitlist_enabled": "Keep a waiting list when it’s full", "is_active": "Show this choice"}
         help_texts = {"is_active": ""}
 
 
@@ -160,8 +185,9 @@ class QuestionForm(forms.ModelForm):
         fields = ["label", "kind", "choices", "help_text", "required", "is_active", "position"]
         widgets = {"choices": forms.Textarea(attrs={"rows": 3}),
                    "position": forms.NumberInput(attrs={"min": 0, "data-position": ""})}
-        labels = {"kind": "Answer type", "is_active": "Active (asked on the sheet)"}
-        help_texts = {"choices": "For drop-down questions: one option per line."}
+        labels = {"label": "Question", "kind": "Type of answer", "choices": "Options", "help_text": "Hint under the question",
+                  "required": "People must answer", "is_active": "Ask this question"}
+        help_texts = {"choices": "One per line.", "is_active": ""}
 
 
 class SheetFormSet(BaseInlineFormSet):
@@ -188,7 +214,7 @@ class SlotFormSet(SheetFormSet):
         if any(self.errors):
             return
         if not any(f.cleaned_data.get("is_active") for f in self.kept_forms()):
-            raise forms.ValidationError("Add at least one active slot.")
+            raise forms.ValidationError("Add at least one choice for people to pick.")
 
 
 _formset_options = dict(extra=0, can_delete=True, max_num=50, validate_max=True, absolute_max=100)
@@ -219,8 +245,8 @@ def check_held_places(slots, locked):
             continue
         if slots._should_delete_form(form):
             if slot.registrations.exists():
-                form.add_error(None, "This slot already has signups, so it cannot be removed. "
-                                     "Untick “Active” to hide it instead.")
+                form.add_error(None, "People have already signed up for this, so it cannot be removed. "
+                                     "Untick “Show this choice” to hide it instead.")
                 ok = False
             continue
         held = services.held_count(slot)
@@ -271,10 +297,10 @@ def saved_preview(event):
 
 class DuplicateForm(forms.Form):
     title = forms.CharField(max_length=200)
-    slug = forms.SlugField(max_length=100, help_text="Signup address /signup/<slug>/ for the copy.")
-    starts_at = forms.DateTimeField(widget=_dt_widget(), label="Event date or signup deadline (Prague time)",
-                                    help_text="Other dates move by the same amount.")
-    as_template = forms.BooleanField(required=False, label="Save the copy as a reusable template")
+    slug = forms.SlugField(max_length=100, label="Web address", help_text="The part after /signup/. It can’t change later.")
+    starts_at = forms.DateTimeField(widget=_dt_widget(), label="New date",
+                                    help_text="For a form or rota, the last moment to fill it in. Other dates move by the same amount.")
+    as_template = forms.BooleanField(required=False, label="Save the copy as a template")
 
     def clean_slug(self):
         return _validate_new_slug(self.cleaned_data["slug"])
@@ -392,6 +418,7 @@ def _render_editor(request, event, sheet, slots, questions, preview=None, status
         "event": event, "sheet": sheet, "slots": slots, "questions": questions,
         "preview": preview, "has_errors": has_errors and sheet.is_bound,
         "is_new": event.pk is None,
+        "more_open": any(f in sheet.errors for f in MORE_OPTIONS),
     }, status=status)
 
 

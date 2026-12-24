@@ -19,6 +19,8 @@
 
 .sheet-section { margin: 1.5rem 0; }
 .sheet-section > h2 { margin-bottom: .5rem; }
+.sheet-form { scroll-padding-bottom: 5rem; }
+.sheet-form :target, .sheet-form :focus { scroll-margin-block: 6rem; }
 .sheet-section:focus { outline: 3px solid var(--sheet-focus); outline-offset: 4px; }
 
 .sheet-grid { display: grid; gap: 0 1.25rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
@@ -56,6 +58,13 @@
 .sheet-row__legend { font-weight: 700; padding: 0 .25rem; }
 .sheet-row__name { font-weight: 400; }
 .sheet-row__fields { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.sheet-row__fields--choice { grid-template-columns: minmax(0, 1fr) 7rem; }
+.sheet-row__more { margin-bottom: .75rem; }
+.sheet-row__more > summary { cursor: pointer; padding: .25rem 0; }
+.sheet-row__more > summary::before, .desk-more > summary::before { content: "\25B8"; display: inline-block; width: 1.25em; }
+.sheet-row__more[open] > summary::before, .desk-more[open] > summary::before { content: "\25BE"; }
+.sheet-purpose { margin-top: 1.25rem; }
+.sheet-row.is-removed .sheet-row__more { display: none; }
 .sheet-row__actions {
   display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
   border-top: 1px solid var(--sheet-border); padding: .5rem 0; margin-top: .25rem;
